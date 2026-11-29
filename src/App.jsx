@@ -7763,7 +7763,6 @@ function TabResultados({ proy, setProy = () => {}, termica, onExportar, notas, s
 
   const checks = useMemo(() => {
     if (!zona || !uso) return []
-    const rfReqEstr = RF_PISOS(uso, proy.pisos)
     // Peor U por elemento (U máximo = más exigente). Combina los U CALCULADOS
     // en Cálculo U (claves 'elem' y 'estId::elem') con el U de CATÁLOGO de las
     // soluciones asignadas por sistema que aún no se recalcularon — así una
@@ -7794,12 +7793,20 @@ function TabResultados({ proy, setProy = () => {}, termica, onExportar, notas, s
     const _letraOgucR  = _destinoOGUC && proy.superficie && getLetraOGUC
       ? getLetraOGUC(_destinoOGUC, parseFloat(proy.superficie) || 0, parseInt(proy.pisos) || 1)
       : null
-    const _ogucRfEsc   = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'escaleras') : null
-    const _ogucRfCub   = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'cubierta')  : null
-    const _ogucRfCaja  = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'cajas_esc') : null
+    const _ogucRfEsc   = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'escaleras')  : null
+    const _ogucRfCub   = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'cubierta')   : null
+    const _ogucRfCaja  = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'cajas_esc')  : null
+    // Estructura y muros de separación: MISMA fuente que el Módulo Fuego (OGUC
+    // Tabla 1 por letra+columna primero). Antes el Resumen saltaba este paso y
+    // mostraba RF_PISOS/RF_DEF, divergiendo de la pestaña Fuego (p. ej. F30 vs F60).
+    const _ogucRfEstr  = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'estructura') : null
+    const _ogucRfMuros = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'muros_sep')  : null
     const _rfReqEsc    = _ogucRfEsc  || RF_DEF[uso]?.escaleras || 'F0'
     const _rfReqCub    = _ogucRfCub  || RF_DEF[uso]?.cubierta  || 'F0'
     const _rfReqCaja   = _ogucRfCaja || RF_DEF[uso]?.cajas_esc || null
+    // Fallbacks espejo de TabFuego: estructura→RF_PISOS, muros_sep→RF_DEF.
+    const _rfReqEstr   = _ogucRfEstr  || (proy.pisos ? RF_PISOS(uso, proy.pisos) : RF_DEF[uso]?.estructura)
+    const _rfReqMuros  = _ogucRfMuros || RF_DEF[uso]?.muros_sep || null
     // U-máx efectiva (zona DS N°15 vs PDA según tipo de obra) — misma fuente que
     // los paneles de Cálculo U y Térmica, para que los resúmenes no diverjan.
     const _umMuro  = uMaxEfectiva(proy.comuna, 'muro',  zona.muro,  proy.tipoObra)
@@ -7836,8 +7843,8 @@ function TabResultados({ proy, setProy = () => {}, termica, onExportar, notas, s
         return _base
       })(),
       { label:'Puerta U',          val: uPuerta,                    max: PUERTA_U[proy.zona]?`≤ ${PUERTA_U[proy.zona]} W/m²K`:'—', ok: !uPuerta || !PUERTA_U[proy.zona] || parseFloat(uPuerta) <= PUERTA_U[proy.zona] },
-      { label:'RF Estructura',     val: _rfEstr || null,            max:`≥ ${rfReqEstr}`,             ok: !_rfEstr || rfN(_rfEstr) >= rfN(rfReqEstr), obligatorio: rfN(rfReqEstr) > 0 },
-      { label:'RF Muros sep.',     val: _rfMurosSep || null,        max:`≥ ${RF_DEF[uso]?.muros_sep}`,ok: !_rfMurosSep || rfN(_rfMurosSep) >= rfN(RF_DEF[uso]?.muros_sep||'F0'), norma:'OGUC Art. 4.5.4' },
+      { label:'RF Estructura',     val: _rfEstr || null,            max:`≥ ${_rfReqEstr}`,            ok: !_rfEstr || rfN(_rfEstr) >= rfN(_rfReqEstr), obligatorio: rfN(_rfReqEstr) > 0 },
+      { label:'RF Muros sep.',     val: _rfMurosSep || null,        max:`≥ ${_rfReqMuros}`,           ok: !_rfMurosSep || rfN(_rfMurosSep) >= rfN(_rfReqMuros||'F0'), norma:'OGUC Art. 4.5.4' },
       // RF Caja escalera: solo se evalúa si la caja está en uso (OGUC obliga
       // o el usuario opt-in vía escaleras.tieneCaja). El val viene del state
       // lifted de escaleras (material elegido en CalcRFEscalera).

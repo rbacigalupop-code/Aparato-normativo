@@ -12,6 +12,7 @@ import {
   obtenerLetraOGUC, obtenerRFdeLetra, obtenerRFOGUC, rfStringToNumber,
   evaluarSeccionResidual, requiereCajaEscalera,
 } from '../lib/engines/fire.js'
+import { RF_DEF, RF_PISOS } from '../data.js'
 
 // ── B3 · escalera de evacuación exigible por uso/pisos (unifamiliar exenta) ───
 describe('requiereCajaEscalera — vivienda unifamiliar de 2 pisos EXENTA (B3)', () => {
@@ -104,6 +105,71 @@ describe('obtenerRFOGUC — contrato corregido (destino, m², pisos, elemento, �
   })
   it('sin elemento → null (no crashea)', () => {
     expect(obtenerRFOGUC('Habitacional', 100, 1, null, OGUC_TABLA1, OGUC_RF_LETRAS, OGUC_ELEM_COL)).toBe(null)
+  })
+})
+
+// ── Exigencia RF: Resumen (TabResultados) == Módulo Fuego (TabFuego) ──────────
+// Regresión del bug: el Resumen mostraba la exigencia de Estructura desde
+// RF_PISOS (F30) mientras el módulo Fuego la derivaba de la Tabla 1 OGUC por
+// letra+columna (F60). Ambas vistas deben resolver la exigencia desde la MISMA
+// fuente (OGUC-first), para cada elemento de fuego. Ver App.jsx TabResultados
+// (_rfReqEstr/_rfReqMuros/_rfReqCub) y TabFuego (rfReqFromOGUC).
+describe('Exigencia RF — fuente única OGUC (Resumen == módulo Fuego)', () => {
+  // Datos REALES de producción (espejo de supabase.js). Quillón: vivienda
+  // Habitacional, 2 pisos → Letra D.
+  const OGUC_TABLA1_REAL = {
+    Habitacional: [{ m2Min: 0, m2Max: Infinity, letras: ['d', 'd', 'c', 'c', 'b', 'a', 'a'] }],
+  }
+  const OGUC_RF_LETRAS_REAL = {
+    d: { 1: 'F120', 2: 'F60', 3: 'F60', 4: 'F60', 5: 'F30', 6: null, 7: null, 8: 'F30', 9: 'F15' },
+  }
+  const OGUC_ELEM_COL_REAL = {
+    estructura: 2, muros_sep: 3, cajas_esc: 4, muros_mismo: 5,
+    paredes_div: 6, cubierta: 7, entrepisos: 8, escaleras: 9,
+  }
+
+  const uso = 'Vivienda'      // uso interno de la app
+  const destino = 'Habitacional'  // destino OGUC Tabla 1
+  const pisos = 2
+  const letra = obtenerLetraOGUC(destino, 120, pisos, OGUC_TABLA1_REAL)
+  const oguc = (elem) => obtenerRFdeLetra(letra, elem, OGUC_RF_LETRAS_REAL, OGUC_ELEM_COL_REAL)
+  const rfDef = RF_DEF[uso] || {}
+
+  // Expresiones de cada vista (copiadas de los dos sitios en App.jsx tras el fix).
+  const rfResumen = {
+    estructura: oguc('estructura') || (pisos ? RF_PISOS(uso, pisos) : rfDef.estructura),
+    muros_sep:  oguc('muros_sep')  || rfDef.muros_sep || null,
+    cubierta:   oguc('cubierta')   || rfDef.cubierta  || 'F0',
+  }
+  const rfModulo = {
+    estructura: oguc('estructura') || (pisos ? RF_PISOS(uso, pisos) : rfDef.estructura),
+    muros_sep:  oguc('muros_sep')  || rfDef.muros_sep,
+    cubierta:   oguc('cubierta')   || rfDef.cubierta,
+  }
+
+  it('Quillón → Letra D', () => {
+    expect(letra).toBe('d')
+  })
+
+  it('la exigencia del Resumen coincide con la del módulo por elemento', () => {
+    for (const elem of ['estructura', 'muros_sep', 'cubierta']) {
+      expect(rfResumen[elem], `elemento ${elem}`).toBe(rfModulo[elem])
+    }
+  })
+
+  it('Estructura ≥ F60 por OGUC (no el F30 genérico de RF_PISOS)', () => {
+    expect(rfResumen.estructura).toBe('F60')
+    expect(RF_PISOS(uso, pisos)).toBe('F30')        // el fallback genérico (bug previo)
+    expect(rfResumen.estructura).not.toBe(RF_PISOS(uso, pisos))
+  })
+
+  it('Muros de separación → F60 (OGUC col 3)', () => {
+    expect(rfResumen.muros_sep).toBe('F60')
+  })
+
+  it('Cubierta → F15: OGUC col 7 vacía en Letra D, cae a RF_DEF (ambas vistas igual)', () => {
+    expect(oguc('cubierta')).toBe(null)
+    expect(rfResumen.cubierta).toBe('F15')
   })
 })
 
