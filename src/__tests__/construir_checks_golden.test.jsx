@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 // ─────────────────────────────────────────────────────────────────────────────
 // construir_checks_golden.test.jsx — Golden / caracterización de construirChecks.
 //
@@ -15,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect } from 'vitest'
-import { construirChecks } from '../App.jsx'
+import { construirChecks } from '../lib/compliance/checks.js'
 import { consolidar } from '../lib/compliance/status.js'
 import { obtenerLetraOGUC, obtenerRFdeLetra } from '../lib/engines/fire.js'
 import { ZONAS } from '../data.js'

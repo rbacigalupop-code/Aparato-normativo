@@ -116,6 +116,19 @@ export const OBS_EST={"Hormigon armado":"LOFC Ed.17 A.1.3: H.A. 100mm=F90, 150mm
 // HA 150mm, albañilería cerámica 140mm, madera maciza 90mm
 export const RF_EST={"Hormigon armado":"F150","Albanileria confinada":"F180","Albanileria armada":"F180","Hormigon celular autoclavado":"F120","Estructura de acero":"F0","Metalframe (acero liviano)":"F0","Estructura de madera":"F60","Mixta HA + albanileria":"F150"};
 
+// Materiales de escalera/caja de escalera con su RF base (LOFC Ed.17). Usado por
+// TabFuego, CalcRFEscalera y construirChecks (lib/compliance/checks.js). Vive aquí
+// (hoja) para que el accesor de cumplimiento no tenga que importar de App.jsx.
+export const MAT_ESCAL = [
+  { id:'ha',     label:'Hormigón armado (recub. ≥ 20 mm)',  rfBase:'F120', nota:'NCh430 / LOFC Ed.17 Tabla A4. Recubrimiento mínimo 20 mm garantiza F120.' },
+  { id:'ha_pref',label:'HA prefabricado (losa/peldaño)',    rfBase:'F90',  nota:'RF depende del recubrimiento. Con ≥ 20 mm → F90–F120. Verificar ficha fabricante.' },
+  { id:'acero',  label:'Estructura metálica sin protección',rfBase:'F0',   nota:'RF intrínseca F0. Requiere protección ignífuga para alcanzar RF exigida.' },
+  { id:'acero_p',label:'Acero con protección ignífuga',     rfBase:null,   nota:'RF según sistema de protección aplicado (pintura intumescente, yeso, lana de roca). Ver LOFC Ed.17 Annex B.' },
+  { id:'madera', label:'Madera maciza (sección ≥ 90 mm)',   rfBase:'F30',  nota:'LOFC Ed.17. Sección ≥ 90 mm → F30. Secciones menores → F15 o menos. No recomendado en edificios de alta ocupación.' },
+  { id:'clt',    label:'CLT / madera en masa (e ≥ 90 mm)',  rfBase:'F60',  nota:'LOFC Ed.17 Tabla A6. CLT con e ≥ 90 mm → aprox. F60 sin protección adicional.' },
+  { id:'mamp',   label:'Mampostería de ladrillo/bloque',    rfBase:'F60',  nota:'RF intrínseca ≥ F60 según espesor (e ≥ 110 mm). Ver LOFC Ed.17 Tabla A2.' },
+];
+
 // ─── CARGA DE OCUPACIÓN — OGUC Art. 4.2.4 ────────────────────────────────────
 // Factor: m² de superficie útil por persona (densidad de ocupación)
 // Fuente: OGUC Art. 4.2.4 Tabla — valores representativos por destino
