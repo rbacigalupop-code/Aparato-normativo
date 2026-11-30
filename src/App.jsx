@@ -6,7 +6,7 @@ import { sugerirMejorasTermicas, peorUPorElemento, uEfectivo, uCumpleMax } from 
 import { ESTADO, estadoDeCheck, consolidar, etiquetaEstado, aplicarResoluciones } from './lib/compliance/status.js'
 import { estadoRampaInforme } from './lib/compliance/rampa.js'
 import { construirChecks } from './lib/compliance/checks.js'
-import { rfDeLetraElemento } from './lib/compliance/rfExigida.js'
+import { rfDeLetraElemento, rfExigidaSolucion } from './lib/compliance/rfExigida.js'
 import { parsearCapasString, validarCapasParaCalculo } from './lib/compliance/capas.js'
 import { LISTADO_LOSCAT, validarVigenciaFicha } from './data/normativa/registry.js'
 import { TIPO_PISO, TIPO_PISO_LABEL, normalizarTipoPiso, reglaPiso, tipoPisoEfectivo, tipoPisoInferido } from './lib/compliance/piso.js'
@@ -29,7 +29,7 @@ import { AyudaPanel } from './components/Ayuda.jsx'
 import NotasPanel from './NotasPanel.jsx'
 import {
   ZONAS, COMUNAS_ZONA, TIPOS, ESTRUCTURAS,
-  RF_DEF, RF_EST, MAT_ESCAL, AC_DEF, AC_IMPACT_DEF, RIESGO_INC, RF_PISOS, RF_ELEM_REQ, OBS_EST, CATEG_FUEGO,
+  RF_DEF, RF_EST, MAT_ESCAL, AC_DEF, AC_IMPACT_DEF, RIESGO_INC, RF_PISOS, OBS_EST, CATEG_FUEGO,
   USO_TO_OGUC,
   ACERO_PROT, PERFILES_ACERO,
   ALL_MATS, RSI_MAP, RSE_MAP, RCAMARA, resistenciaCamara, filterMatsByElem,
@@ -1409,7 +1409,8 @@ function pdaUmax(s) {
   return (p.reacond || p.requisitos)?.[k] ?? null
 }
 
-function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNotas, setTab = () => {}, estadoInforme = null }) {
+// Exportado también para el render test de la RF exigida (rf_vista_render.test.jsx).
+export function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNotas, setTab = () => {}, estadoInforme = null, getLetraOGUC, getRFDeLetra }) {
   const [elem,      setElem]      = useState('muro')
   const [expandido, setExpandido] = useState(null)
   const [soloOk,    setSoloOk]    = useState(false)
@@ -1469,11 +1470,13 @@ function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNota
     ? uMaxEfectiva(proy.comuna, elem==='techumbre'?'techo':elem, _uMaxZona, proy.tipoObra)
     : _uMaxZona
 
-  // Resistencia al fuego — fuente única RF_ELEM_REQ (mismo criterio que
-  // Térmica/Resultados/Informe; ver src/__tests__/rf_consistencia.test.js)
+  // Resistencia al fuego — accesor canónico rfExigidaSolucion (OGUC Tabla 1
+  // primero, mismo criterio que Fuego/Resumen/Informe; fallback RF_ELEM_REQ).
+  // Antes usaba RF_ELEM_REQ genérico y divergía: un muro portante exige la RF de
+  // estructura OGUC (col 2, F60 en Letra D), no el RF_PISOS genérico (F30).
   // Defensa contra uso vacío/nulo: usar 'Vivienda' como default
   const validUso = (uso && uso.trim()) ? uso : 'Vivienda'
-  const rfReq = RF_ELEM_REQ(elem, validUso, pisos, zona) || null
+  const rfReq = rfExigidaSolucion(elem, { uso: validUso, destinoOGUC: proy.destinoOGUC, superficie: proy.superficie, pisos, zona }, getLetraOGUC, getRFDeLetra) || null
 
   // Acústica — NCh352 / OGUC Art. 4.1.6
   const acReq =
@@ -1510,7 +1513,7 @@ function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNota
                    elem==='puerta'    ? PUERTA_U[zona]      : null
     const _uMax = (elem==='muro'||elem==='techumbre'||elem==='piso')
                    ? uMaxEfectiva(proy.comuna, elem==='techumbre'?'techo':elem, _uMaxZ, proy.tipoObra) : _uMaxZ
-    const _rfReq = RF_ELEM_REQ(elem, _validUso, pisos, zona) || null
+    const _rfReq = rfExigidaSolucion(elem, { uso: _validUso, destinoOGUC: proy.destinoOGUC, superficie: proy.superficie, pisos, zona }, getLetraOGUC, getRFDeLetra) || null
     const _acReq = (elem==='muro'||elem==='tabique'||elem==='puerta') ? AC_DEF[_validUso]?.entre_unidades ?? null :
                    (elem==='techumbre'||elem==='piso')                 ? AC_DEF[_validUso]?.entre_pisos    ?? null :
                    elem==='ventana'                                    ? AC_DEF[_validUso]?.fachada        ?? null : null
@@ -1557,7 +1560,7 @@ function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNota
       return 0
     })
     return list
-  }, [elem, zona, uso, pisos, soloOk, orden, busqueda, filtroRF, filtroSistema, proy.comuna, proy.tipoObra, mostrarOtrosPda])
+  }, [elem, zona, uso, pisos, soloOk, orden, busqueda, filtroRF, filtroSistema, proy.comuna, proy.tipoObra, proy.destinoOGUC, proy.superficie, getLetraOGUC, getRFDeLetra, mostrarOtrosPda])
 
   const totalAplica = soluciones.filter(s => s.ev.aplica).length
   const totalOk     = soluciones.filter(s => s.ev.aplica && s.ev.total === 3).length
@@ -7813,12 +7816,17 @@ function TabResultados({ proy, setProy = () => {}, termica, onExportar, notas, s
     }
   }, [previewHtml])
 
+  // RF exigida por elemento vía el accesor canónico (rfExigida.js): OGUC Tabla 1
+  // primero, mismo criterio que Fuego/Resumen (antes RF_ELEM_REQ genérico divergía:
+  // muro F30 vs estructura OGUC F60). Fallback RF_ELEM_REQ cuando no hay datos OGUC.
+  const _rfCtx = { uso, destinoOGUC: proy.destinoOGUC, superficie: proy.superficie, pisos: proy.pisos, zona: proy.zona }
+  const _rfReqSol = (elem) => rfExigidaSolucion(elem, _rfCtx, getLetraOGUC_loaded, getRFDeLetra_loaded)
   const ELEMS_DEF = [
-    { key: 'muro',    label: 'Muro',            tipo: 'muro',      umax: uMaxEfectiva(proy.comuna,'muro',zona?.muro,proy.tipoObra),  rfReq: RF_ELEM_REQ('muro',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_unidades },
-    { key: 'techo',   label: 'Cubierta/Techo',  tipo: 'techumbre', umax: uMaxEfectiva(proy.comuna,'techo',zona?.techo,proy.tipoObra), rfReq: RF_ELEM_REQ('techo',uso,proy.pisos),  rwReq: AC_DEF[uso]?.entre_pisos },
-    { key: 'piso',    label: 'Piso',             tipo: 'piso',      umax: uMaxEfectiva(proy.comuna,'piso',zona?.piso,proy.tipoObra),  rfReq: RF_ELEM_REQ('piso',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_pisos },
-    { key: 'tabique', label: 'Tabique',          tipo: 'muro',      umax: null,        rfReq: RF_ELEM_REQ('tabique',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_unidades },
-    { key: 'puerta',  label: 'Puerta exterior',  tipo: 'muro',      umax: PUERTA_U[proy.zona]||null, rfReq: RF_ELEM_REQ('puerta',uso,proy.pisos,proy.zona), rwReq: null },
+    { key: 'muro',    label: 'Muro',            tipo: 'muro',      umax: uMaxEfectiva(proy.comuna,'muro',zona?.muro,proy.tipoObra),  rfReq: _rfReqSol('muro'), rwReq: AC_DEF[uso]?.entre_unidades },
+    { key: 'techo',   label: 'Cubierta/Techo',  tipo: 'techumbre', umax: uMaxEfectiva(proy.comuna,'techo',zona?.techo,proy.tipoObra), rfReq: _rfReqSol('techo'),  rwReq: AC_DEF[uso]?.entre_pisos },
+    { key: 'piso',    label: 'Piso',             tipo: 'piso',      umax: uMaxEfectiva(proy.comuna,'piso',zona?.piso,proy.tipoObra),  rfReq: _rfReqSol('piso'), rwReq: AC_DEF[uso]?.entre_pisos },
+    { key: 'tabique', label: 'Tabique',          tipo: 'muro',      umax: null,        rfReq: _rfReqSol('tabique'), rwReq: AC_DEF[uso]?.entre_unidades },
+    { key: 'puerta',  label: 'Puerta exterior',  tipo: 'muro',      umax: PUERTA_U[proy.zona]||null, rfReq: _rfReqSol('puerta'), rwReq: null },
   ]
 
   // Fuente ÚNICA (construirChecks, módulo-nivel): la misma que usa AppInner para
@@ -9417,7 +9425,7 @@ ${mods.sistemas ? (() => {
       const umax = umaxMap[k]
       const uV = parseFloat(d.u || 0)
       const okU = !umax || uV <= umax
-      const rfReqMap = { muro: RF_ELEM_REQ('muro',uso,proy.pisos), techo: RF_ELEM_REQ('techo',uso,proy.pisos), piso: RF_ELEM_REQ('piso',uso,proy.pisos), tabique: RF_ELEM_REQ('tabique',uso,proy.pisos) }
+      const rfReqMap = { muro: _rfReqSol('muro'), techo: _rfReqSol('techo'), piso: _rfReqSol('piso'), tabique: _rfReqSol('tabique') }
       const rfReqK = rfReqMap[k] || ''
       const okRF = !rfReqK || !d.rf || rfN(d.rf) >= rfN(rfReqK)
       const ok = okU && okRF
@@ -11113,7 +11121,7 @@ export function AppInner() {
                   </div>
                 </div>
               )}
-              {tab === 1 && <TabSoluciones proy={proy} setProy={setProy} onAplicar={onAplicar} onEnviarCalcU={onEnviarCalcU} notas={notas} setNotas={setNotas} setTab={setTab} estadoInforme={cumplimientoInforme?.estado ?? null} />}
+              {tab === 1 && <TabSoluciones proy={proy} setProy={setProy} onAplicar={onAplicar} onEnviarCalcU={onEnviarCalcU} notas={notas} setNotas={setNotas} setTab={setTab} estadoInforme={cumplimientoInforme?.estado ?? null} getLetraOGUC={getLetraOGUC_loaded} getRFDeLetra={getRFDeLetra_loaded} />}
               {tab === 2 && <TabTermica proy={proy} termica={termica} setTermica={setTermica} setTab={setTab} notas={notas} setNotas={setNotas} calcUInit={calcUInit} />}
               {tab === 3 && <TabFuego proy={proy} termica={termica} setTermica={setTermica} notas={notas} setNotas={setNotas} getLetraOGUC={getLetraOGUC_loaded} getRFDeLetra={getRFDeLetra_loaded} ogucData={ogucDataReady} escaleras={escaleras} setEscaleras={setEscaleras} />}
               {tab === 4 && <TabAcustica proy={proy} termica={termica} setTermica={setTermica} notas={notas} setNotas={setNotas} />}

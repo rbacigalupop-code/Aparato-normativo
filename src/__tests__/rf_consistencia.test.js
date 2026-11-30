@@ -1,11 +1,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// rf_consistencia.test.js — Una sola fuente de verdad para la RF requerida.
+// rf_consistencia.test.js — Contrato de RF_ELEM_REQ (data.js).
 //
-// Bloquea el contrato de RF_ELEM_REQ (data.js), usada por Soluciones, Térmica,
-// Resultados e Informe. Habría atrapado el bug 2026-06-11: Térmica y Resultados
-// exigían al muro de envolvente la RF de muros divisorios (muros_sep → F60 en
-// Vivienda) mientras el catálogo/asistente exigía RF_PISOS (F30) → una solución
-// marcada "cumple los 3 criterios" salía NO CUMPLE al aplicarla en Térmica.
+// DESDE Fase 2 #1 (2026-11-30) RF_ELEM_REQ ya NO es la fuente directa de las
+// vistas: éstas usan rfExigidaSolucion (lib/compliance/rfExigida.js), que aplica
+// OGUC Tabla 1 PRIMERO y cae a RF_ELEM_REQ solo como FALLBACK. Por decisión del
+// usuario (opción A), el muro/piso portante exige la RF de estructura OGUC (col 2,
+// F60 en Letra D), no el RF_PISOS genérico (F30) — ver rf_exigida.test.js
+// ("rfExigidaSolucion"). Este archivo sigue fijando el contrato de RF_ELEM_REQ
+// como FALLBACK (sus valores no cambiaron). El mapeo elemento→columna OGUC del
+// que depende el flip (muro→estructura) se prueba en rf_exigida.test.js.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect } from 'vitest'

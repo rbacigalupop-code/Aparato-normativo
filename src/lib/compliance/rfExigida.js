@@ -15,7 +15,7 @@
 // ogucData (igual que en construirChecks) — por eso no se importan aquí.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { USO_TO_OGUC } from '../../data.js'
+import { USO_TO_OGUC, RF_ELEM_REQ } from '../../data.js'
 
 // Letra OGUC Tabla 1 del proyecto (a/b/c/d) o null si faltan datos. Derivación
 // idéntica a la que usaba construirChecks: destino explícito o, si el uso mapea a
@@ -37,4 +37,28 @@ export function rfDeLetraElemento(letra, elem, getRFDeLetra) {
 // Conveniencia: deriva la letra y devuelve la RF OGUC del elemento en un paso.
 export function rfOGUCElemento(elem, ctx, getLetraOGUC, getRFDeLetra) {
   return rfDeLetraElemento(letraOGUCDe(ctx, getLetraOGUC), elem, getRFDeLetra)
+}
+
+// Mapeo del elemento TÉRMICO (muro/techumbre/piso/tabique…) a su columna OGUC
+// Tabla 1 para la RF exigida. Espeja el rol de fuego que ya evalúa TabFuego
+// (solForElem): el muro/piso portante es "estructura" (col 2), el techo es
+// "cubierta" (col 7), el tabique es "muros_sep" (col 3). puerta/ventana no tienen
+// columna en Tabla 1 (la puerta usa PUERTA_RF, vía RF_ELEM_REQ).
+const OGUC_COL_SOLUCION = {
+  muro: 'estructura', piso: 'estructura',
+  techo: 'cubierta', techumbre: 'cubierta',
+  tabique: 'muros_sep',
+}
+
+// RF EXIGIDA a una solución constructiva por elemento, FUENTE ÚNICA para las
+// vistas (Soluciones, tarjetas de Resultados). OGUC Tabla 1 por letra+columna
+// PRIMERO (igual que construirChecks/TabFuego), con RF_ELEM_REQ como fallback
+// EXACTO (preserva el comportamiento cuando no hay datos OGUC). Decisión
+// 2026-11-30: el muro/piso portante exige la RF de estructura OGUC (col 2, p. ej.
+// F60 en Letra D), no el RF_PISOS genérico (F30) — así Soluciones no diverge de
+// Fuego/Resumen. getLetraOGUC/getRFDeLetra se inyectan ya bindeadas.
+export function rfExigidaSolucion(elem, { uso, destinoOGUC, superficie, pisos, zona } = {}, getLetraOGUC, getRFDeLetra) {
+  const col = OGUC_COL_SOLUCION[elem]
+  const oguc = col ? rfOGUCElemento(col, { destinoOGUC, uso, superficie, pisos }, getLetraOGUC, getRFDeLetra) : null
+  return oguc || RF_ELEM_REQ(elem, uso, pisos, zona)
 }

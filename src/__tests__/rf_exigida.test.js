@@ -7,8 +7,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { describe, it, expect } from 'vitest'
-import { letraOGUCDe, rfDeLetraElemento, rfOGUCElemento } from '../lib/compliance/rfExigida.js'
+import { letraOGUCDe, rfDeLetraElemento, rfOGUCElemento, rfExigidaSolucion } from '../lib/compliance/rfExigida.js'
 import { obtenerLetraOGUC, obtenerRFdeLetra } from '../lib/engines/fire.js'
+import { RF_PISOS, RF_DEF, PUERTA_RF } from '../data.js'
 
 // Tablas OGUC reales (espejo de producción; mismas que fire.test.js).
 const OGUC_TABLA1_REAL = {
@@ -66,5 +67,36 @@ describe('rfOGUCElemento — deriva letra y RF en un paso (Quillón)', () => {
   })
   it('cubierta → null (fallback a RF_DEF en el call-site)', () => {
     expect(rfOGUCElemento('cubierta', ctx, getLetraOGUC, getRFDeLetra)).toBe(null)
+  })
+})
+
+// ── rfExigidaSolucion — accesor de las VISTAS (Soluciones, tarjetas Resultados) ─
+// Fase 2 #1 (decisión 2026-11-30, opción A): OGUC Tabla 1 primero, mismo criterio
+// que Fuego/Resumen; fallback RF_ELEM_REQ. El muro/piso portante exige la RF de
+// estructura OGUC (col 2), no el RF_PISOS genérico.
+describe('rfExigidaSolucion — fuente única de las vistas (Quillón, Letra D)', () => {
+  const ctx = { uso: 'Vivienda', destinoOGUC: 'Habitacional', superficie: '120', pisos: '2', zona: 'F' }
+
+  it('FLIP: muro → F60 (OGUC estructura), ya NO el F30 genérico', () => {
+    expect(rfExigidaSolucion('muro', ctx, getLetraOGUC, getRFDeLetra)).toBe('F60')
+    expect(RF_PISOS('Vivienda', '2')).toBe('F30')  // el valor viejo (bypass)
+  })
+  it('FLIP: piso → F60 (OGUC estructura)', () => {
+    expect(rfExigidaSolucion('piso', ctx, getLetraOGUC, getRFDeLetra)).toBe('F60')
+  })
+  it('techo/techumbre → cubierta OGUC null → fallback RF_DEF.cubierta (sin cambio)', () => {
+    expect(rfExigidaSolucion('techo', ctx, getLetraOGUC, getRFDeLetra)).toBe(RF_DEF.Vivienda.cubierta)
+    expect(rfExigidaSolucion('techumbre', ctx, getLetraOGUC, getRFDeLetra)).toBe(RF_DEF.Vivienda.cubierta)
+  })
+  it('tabique → muros_sep OGUC F60 (coincide con RF_DEF.muros_sep, sin cambio)', () => {
+    expect(rfExigidaSolucion('tabique', ctx, getLetraOGUC, getRFDeLetra)).toBe('F60')
+    expect(RF_DEF.Vivienda.muros_sep).toBe('F60')
+  })
+  it('puerta → sin columna OGUC → fallback PUERTA_RF por zona', () => {
+    expect(rfExigidaSolucion('puerta', ctx, getLetraOGUC, getRFDeLetra)).toBe(PUERTA_RF['F'] || '')
+  })
+  it('behavior-preserving: sin datos OGUC → RF_ELEM_REQ (muro vuelve a F30)', () => {
+    const sinOGUC = { ...ctx, superficie: '' }  // no se puede derivar letra
+    expect(rfExigidaSolucion('muro', sinOGUC, getLetraOGUC, getRFDeLetra)).toBe('F30')
   })
 })
