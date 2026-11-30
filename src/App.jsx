@@ -7764,7 +7764,7 @@ function ResolverNVForm({ inicial, onGuardar, onCancelar, onQuitar }) {
 // la barra de Soluciones no puede diferir de lo que dice Resultados.
 // ctx: { proy, termica, calcUInit, zona (objeto ZONAS[proy.zona]), uso,
 //        escaleras, resolucionesNV, getLetraOGUC, getRFDeLetra }
-function construirChecks({ proy, termica, calcUInit, zona, uso, escaleras, resolucionesNV, getLetraOGUC, getRFDeLetra }) {
+export function construirChecks({ proy, termica, calcUInit, zona, uso, escaleras, resolucionesNV, getLetraOGUC, getRFDeLetra }) {
     if (!zona || !uso) return []
     // Peor U por elemento (U máximo = más exigente). Combina los U CALCULADOS
     // en Cálculo U (claves 'elem' y 'estId::elem') con el U de CATÁLOGO de las
