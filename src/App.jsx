@@ -10500,21 +10500,6 @@ function AppInner() {
       obtenerRFOGUC(destino, m2, pisos, elemId, ogucDataReady.OGUC_TABLA1, ogucDataReady.OGUC_RF_LETRAS, ogucDataReady.OGUC_ELEM_COL),
   }), [ogucDataReady])
 
-  // Estado de cumplimiento del informe — FUENTE ÚNICA (misma construirChecks +
-  // consolidar que usa TabResultados). Se computa aquí, en AppInner (siempre
-  // montado), para alimentar la rampa "Progreso al informe" del módulo Soluciones
-  // sin que pueda diferir del Resumen de Resultados.
-  const cumplimientoInforme = useMemo(() => {
-    const zonaObj = proy.zona ? ZONAS[proy.zona] : null
-    const usoVal  = proy.uso || ''
-    if (!zonaObj || !usoVal) return null
-    return consolidar(construirChecks({
-      proy, termica, calcUInit, zona: zonaObj, uso: usoVal,
-      escaleras, resolucionesNV,
-      getLetraOGUC: getLetraOGUC_loaded, getRFDeLetra: getRFDeLetra_loaded,
-    }))
-  }, [proy, termica, calcUInit, escaleras, resolucionesNV, getLetraOGUC_loaded, getRFDeLetra_loaded])
-
   // Contenido del panel de ayuda por pestaña (índice = tab)
   const ayudaData = useMemo(() => ({
     1: {
@@ -10638,6 +10623,23 @@ function AppInner() {
   })
 
   const [inventarioPT, setInventarioPT] = useState([])
+
+  // Estado de cumplimiento del informe — FUENTE ÚNICA (misma construirChecks +
+  // consolidar que usa TabResultados). Se computa aquí, en AppInner (siempre
+  // montado), para alimentar la rampa "Progreso al informe" del módulo Soluciones
+  // sin que pueda diferir del Resumen de Resultados.
+  // Debe ir DESPUÉS de los useState que consume (proy/termica/calcUInit/escaleras/
+  // resolucionesNV) para no caer en TDZ ("Cannot access … before initialization").
+  const cumplimientoInforme = useMemo(() => {
+    const zonaObj = proy.zona ? ZONAS[proy.zona] : null
+    const usoVal  = proy.uso || ''
+    if (!zonaObj || !usoVal) return null
+    return consolidar(construirChecks({
+      proy, termica, calcUInit, zona: zonaObj, uso: usoVal,
+      escaleras, resolucionesNV,
+      getLetraOGUC: getLetraOGUC_loaded, getRFDeLetra: getRFDeLetra_loaded,
+    }))
+  }, [proy, termica, calcUInit, escaleras, resolucionesNV, getLetraOGUC_loaded, getRFDeLetra_loaded])
 
   // Inyectar CSS responsive móvil
   useEffect(() => {
