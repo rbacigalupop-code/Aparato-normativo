@@ -9,7 +9,7 @@
 // el U calculado MANDA sobre el de catálogo cuando existe.
 // ─────────────────────────────────────────────────────────────────────────────
 import { describe, it, expect } from 'vitest'
-import { uEfectivo } from '../lib/engines/thermal.js'
+import { uEfectivo, peorUPorElemento } from '../lib/engines/thermal.js'
 
 describe('uEfectivo — U de una solución puntual (calculado manda)', () => {
   it('CASO LIUCURA: hay U calculado para la estructura → manda sobre el catálogo', () => {
@@ -91,5 +91,57 @@ describe('Chip "por sistema estructural" — veredicto == U calculado, no catál
     const uShow = chipU(calcUInit, null, 'techo', 0.38)
     expect(uShow).toBe('0.27')
     expect(cumple(uShow, 0.28)).toBe(true)
+  })
+})
+
+// ── Sistema ÚNICO: tabla y chip deben leer la clave compuesta estId::elem ──────
+// Bug reportado (Quillón madera, 1 sistema): al asignar la solución a UN sistema,
+// onAplicar guarda el cálculo bajo `estId::techo` y borra la clave global `techo`.
+// La vista de sistema único leía con clave global (uEfectivo null / gate `>1`),
+// no encontraba el cálculo y mostraba el catálogo (0.38 ✗) aunque el usuario lo
+// homologó a 0.28 en Cálculo U. El Resumen/informe sí acertaban porque usan
+// peorUPorElemento (que busca `::techo`). Este test replica las dos resoluciones
+// corregidas en TabTermica para un proyecto de UN solo sistema.
+describe('Sistema único — Térmica lee el cálculo por sistema (estId::elem)', () => {
+  const est = { id: 'est1', tipo: 'Entramado madera', soluciones: { techo: { u: 0.38 } } }
+  const estructuras = [est]
+  const calcUInit = { 'est1::techo': { res: { U: 0.28 } } }  // homologado en Cálculo U
+
+  // Resolución de la TABLA de verificación (uGobStr), espejo de App.jsx:
+  // multi-sistema → peorUPorElemento; sistema único/global → uEfectivo con el estId
+  // del sistema que tiene la solución (así encuentra la clave compuesta estId::elem).
+  const uTabla = (ci, ests, id, uRaw) => {
+    const sistemasSolElem = (ests?.length > 1) ? ests.filter(e => e.soluciones?.[id]) : []
+    const estIdSol = (ests || []).find(e => e.soluciones?.[id])?.id ?? null
+    return sistemasSolElem.length > 0
+      ? (peorUPorElemento(ci, ests, id) ?? '')
+      : (uEfectivo(ci, estIdSol, id, uRaw)?.u ?? '')
+  }
+  // Resolución del CHIP: estId del sistema con la solución.
+  const uChipSist = (ci, ests, k, cat) => {
+    const estId = (ests || []).find(e => e.soluciones?.[k])?.id ?? null
+    const ef = uEfectivo(ci, estId, k, cat)
+    return ef ? ef.u : cat
+  }
+
+  it('tabla: muestra 0.28 (homologado), no 0.38 de catálogo', () => {
+    expect(uTabla(calcUInit, estructuras, 'techo', '0.38')).toBe('0.28')
+  })
+
+  it('tabla: sin homologar, muestra el catálogo real (0.38)', () => {
+    expect(uTabla({}, estructuras, 'techo', '0.38')).toBe('0.38')
+  })
+
+  it('chip: muestra 0.28 (homologado), no 0.38 de catálogo', () => {
+    expect(uChipSist(calcUInit, estructuras, 'techo', 0.38)).toBe('0.28')
+  })
+
+  it('tabla y chip COINCIDEN entre sí y con el Resumen (peorUPorElemento)', () => {
+    const t = uTabla(calcUInit, estructuras, 'techo', '0.38')
+    const c = uChipSist(calcUInit, estructuras, 'techo', 0.38)
+    const resumen = peorUPorElemento(calcUInit, estructuras, 'techo')
+    expect(t).toBe(c)
+    expect(t).toBe(resumen)
+    expect(t).toBe('0.28')
   })
 })

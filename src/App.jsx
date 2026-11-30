@@ -2577,7 +2577,11 @@ function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUI
               {conSol.map(k => {
                 const sol = termica[k].solucion
                 // Fuente única: U calculado manda sobre el de catálogo (uEfectivo).
-                const ef = uEfectivo(calcUInit, null, k, termica[k]?.u)
+                // Si la solución se asignó a un sistema, su cálculo vive bajo clave
+                // compuesta `estId::elem` → hay que pasar ese estId para encontrarlo
+                // (con null leería la clave global y mostraría el catálogo).
+                const estIdSol = (proy.estructuras || []).find(e => e.soluciones?.[k])?.id ?? null
+                const ef = uEfectivo(calcUInit, estIdSol, k, termica[k]?.u)
                 const uShow = ef ? ef.u : termica[k]?.u
                 const up = parseFloat(uShow || 99)
                 const um = ELEMS.find(e=>e.id===k)?.umax
@@ -2625,11 +2629,18 @@ function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUI
                 : []
               // U que GOBIERNA el veredicto del elemento, coherente con el Resumen
               // ejecutivo: el U calculado en Cálculo U manda sobre el de catálogo
-              // (nota B5). Multi-sistema → peor U entre sistemas; sistema único →
-              // U calculado de la solución global si existe, si no el manual/catálogo.
+              // (nota B5). CLAVE: una solución asignada a un sistema guarda su cálculo
+              // bajo clave compuesta `estId::elem` (ver onAplicar), NO bajo la clave
+              // global. Multi-sistema → peor U entre sistemas (peorUPorElemento, que ya
+              // busca `::elem`). Sistema único / global → uEfectivo con el estId del
+              // sistema que tiene la solución: así encuentra el cálculo `estId::elem`
+              // (antes, con estId=null, leía la clave global y mostraba el catálogo
+              // 0.38 pese a estar homologado a 0.28). Si no hay cálculo, uEfectivo cae
+              // al valor tecleado/catálogo (uRaw), preservando el override manual.
+              const estIdSol = (proy.estructuras || []).find(e => e.soluciones?.[id])?.id ?? null
               const uGobStr = sistemasSolElem.length > 0
                 ? (peorUPorElemento(calcUInit, proy.estructuras, id) ?? '')
-                : (uEfectivo(calcUInit, null, id, uRaw)?.u ?? '')
+                : (uEfectivo(calcUInit, estIdSol, id, uRaw)?.u ?? '')
               const up = parseFloat(uGobStr)
               const uCorr = (!isNaN(up) && up > 0 && tbPct > 0) ? (up * (1 + tbPct/100)) : up
               const uDisplay = (!isNaN(uCorr) && uCorr > 0) ? uCorr.toFixed(3) : ''
