@@ -57,3 +57,39 @@ describe('uEfectivo — U de una solución puntual (calculado manda)', () => {
     expect(uEfectivo({ 'a::muro': { res: { U: '0.3853' } } }, 'a', 'muro', 0.63)).toEqual({ u: '0.3853', calc: true })
   })
 })
+
+// ── Chips "Soluciones constructivas por sistema estructural" (TabTermica) ──────
+// Regresión del bug reportado (Quillón, Zona F, techo 1.1.G.M2.1): el chip-resumen
+// mostraba el U de catálogo CRUDO (0.38 ✗) aunque el usuario ya lo homologó en
+// Cálculo U a 0.2754 (✓). El veredicto correcto (CUMPLE) ya salía en la tabla de
+// verificación, el Resumen y el informe, que sí usan uEfectivo; solo el chip
+// quedaba sin la precedencia. Tras el fix el chip consume uEfectivo → mismo número
+// y mismo veredicto que el resto. Este test fija la fuente de datos del chip + su
+// comparación de cumplimiento (U ≤ umax), que es exactamente lo que evalúa.
+describe('Chip "por sistema estructural" — veredicto == U calculado, no catálogo', () => {
+  const chipU = (calcUInit, estId, elem, uCat) => {
+    const ef = uEfectivo(calcUInit, estId, elem, uCat)
+    return ef ? ef.u : uCat
+  }
+  const cumple = (uShow, umax) => !umax || parseFloat(uShow || 99) <= umax
+
+  it('CASO QUILLÓN: techo homologado 0.2754 manda sobre catálogo 0.38 → CUMPLE ≤ 0.28', () => {
+    const calcUInit = { 'albanil::techo': { res: { U: 0.2754 } } }
+    const uShow = chipU(calcUInit, 'albanil', 'techo', 0.38)
+    expect(uShow).toBe('0.2754')              // no el 0.38 de catálogo
+    expect(cumple(uShow, 0.28)).toBe(true)    // ✓ (antes mostraba 0.38 → ✗)
+  })
+
+  it('sin homologar: el chip muestra el catálogo y su veredicto real', () => {
+    const uShow = chipU({}, 'albanil', 'techo', 0.38)
+    expect(uShow).toBe('0.38')                // uEfectivo normaliza el catálogo a string
+    expect(cumple(uShow, 0.28)).toBe(false)   // ✗ legítimo: 0.38 > 0.28
+  })
+
+  it('chip global (estId=null) con cálculo global también homologa', () => {
+    const calcUInit = { techo: { res: { U: 0.27 } } }
+    const uShow = chipU(calcUInit, null, 'techo', 0.38)
+    expect(uShow).toBe('0.27')
+    expect(cumple(uShow, 0.28)).toBe(true)
+  })
+})

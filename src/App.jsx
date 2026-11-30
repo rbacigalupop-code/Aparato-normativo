@@ -2510,14 +2510,21 @@ function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUI
                           const d = soles[k]
                           if (!d) return null
                           const um = ELEMS.find(e=>e.id===k)?.umax
-                          const ok = !um || parseFloat(d.u||99) <= um
+                          // Fuente única: el U calculado en Cálculo U manda sobre el de
+                          // catálogo (uEfectivo), igual que la tabla de verificación, el
+                          // Resumen y el informe. Sin esto el chip mostraba el U de ficha
+                          // (p. ej. 0.38 ✗) aunque el usuario ya lo homologó a 0.28 ✓.
+                          const ef = uEfectivo(calcUInit, est.id, k, d.u)
+                          const uShow = ef ? ef.u : d.u
+                          const ok = !um || parseFloat(uShow||99) <= um
                           return (
                             <div key={k} style={{ background: ok?'#f0fdf4':'#fff5f5', border:`1px solid ${ok?'#86efac':'#fca5a5'}`, borderRadius:6, padding:'6px 10px', minWidth:160 }}>
                               <div style={{ fontSize:9, color:'#64748b', textTransform:'uppercase', letterSpacing:1 }}>{k}</div>
                               <div style={{ fontSize:11, fontWeight:700, color:'#0e6560' }}>{d.solucion?.cod}</div>
                               <div style={{ fontSize:10 }}>{d.solucion?.desc}</div>
                               <div style={{ fontSize:11, marginTop:2 }}>
-                                U = <b>{d.u} W/m²K</b>
+                                U = <b>{uShow} W/m²K</b>
+                                {ef?.calc && <span title="U calculado en Cálculo U (manda sobre el de catálogo)" style={{ marginLeft:4, fontSize:9, color:'#0e6560', fontWeight:700 }}>calc</span>}
                                 {um && <> <span style={{ fontWeight:700, color: ok?'#166534':'#dc2626' }}>{ok?'✓':'✗'}</span></>}
                               </div>
                               {d.rf && <div style={{ fontSize:10, color:'#374151' }}>RF {d.rf}{d.rw ? ` · Rw ${d.rw}dB` : ''}</div>}
@@ -2538,7 +2545,10 @@ function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUI
                   <div style={{ display:'flex', flexWrap:'wrap', gap:6 }}>
                     {ELEMS_SOL.filter(k => termica[k]?.solucion).map(k => {
                       const sol = termica[k].solucion
-                      const up = parseFloat(termica[k]?.u || 99)
+                      // Fuente única: U calculado manda sobre el de catálogo (uEfectivo).
+                      const ef = uEfectivo(calcUInit, null, k, termica[k]?.u)
+                      const uShow = ef ? ef.u : termica[k]?.u
+                      const up = parseFloat(uShow || 99)
                       const um = ELEMS.find(e=>e.id===k)?.umax
                       const ok = !um || up <= um
                       return (
@@ -2546,7 +2556,7 @@ function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUI
                           <div style={{ fontSize:9, color:'#64748b', textTransform:'uppercase', letterSpacing:1 }}>{k}</div>
                           <div style={{ fontSize:11, fontWeight:700, color:'#0e6560' }}>{sol.cod}</div>
                           <div style={{ fontSize:10 }}>{sol.desc}</div>
-                          <div style={{ fontSize:11, marginTop:2 }}>U = <b>{termica[k]?.u} W/m²K</b>{um && <> <span style={{ fontWeight:700, color: ok?'#166534':'#dc2626' }}>{ok?'✓':'✗'}</span></>}</div>
+                          <div style={{ fontSize:11, marginTop:2 }}>U = <b>{uShow} W/m²K</b>{ef?.calc && <span title="U calculado en Cálculo U" style={{ marginLeft:4, fontSize:9, color:'#0e6560', fontWeight:700 }}>calc</span>}{um && <> <span style={{ fontWeight:700, color: ok?'#166534':'#dc2626' }}>{ok?'✓':'✗'}</span></>}</div>
                         </div>
                       )
                     })}
@@ -2566,7 +2576,10 @@ function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUI
             <div style={{ display:'flex', flexWrap:'wrap', gap:8 }}>
               {conSol.map(k => {
                 const sol = termica[k].solucion
-                const up = parseFloat(termica[k]?.u || 99)
+                // Fuente única: U calculado manda sobre el de catálogo (uEfectivo).
+                const ef = uEfectivo(calcUInit, null, k, termica[k]?.u)
+                const uShow = ef ? ef.u : termica[k]?.u
+                const up = parseFloat(uShow || 99)
                 const um = ELEMS.find(e=>e.id===k)?.umax
                 const ok = !um || up <= um
                 return (
@@ -2575,7 +2588,8 @@ function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUI
                     <div style={{ fontSize:11, fontWeight:700, color:'#0e6560' }}>{sol.cod}</div>
                     <div style={{ fontSize:11 }}>{sol.desc}</div>
                     <div style={{ fontSize:11, marginTop:2 }}>
-                      U = <b>{termica[k]?.u} W/m²K</b>
+                      U = <b>{uShow} W/m²K</b>
+                      {ef?.calc && <span title="U calculado en Cálculo U" style={{ marginLeft:4, fontSize:9, color:'#0e6560', fontWeight:700 }}>calc</span>}
                       {um && <> · máx {um} · <span style={{ fontWeight:700, color: ok?'#166534':'#dc2626' }}>{ok?'✓ CUMPLE':'✗ NO CUMPLE'}</span></>}
                     </div>
                   </div>
