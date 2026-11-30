@@ -4,6 +4,7 @@ import AuthGate from './AuthGate.jsx'
 import MigrationGate from './MigrationGate.jsx'
 import { sugerirMejorasTermicas, peorUPorElemento, uEfectivo, uCumpleMax } from './lib/engines/thermal.js'
 import { ESTADO, estadoDeCheck, consolidar, etiquetaEstado, aplicarResoluciones } from './lib/compliance/status.js'
+import { estadoRampaInforme } from './lib/compliance/rampa.js'
 import { parsearCapasString, validarCapasParaCalculo } from './lib/compliance/capas.js'
 import { LISTADO_LOSCAT, validarVigenciaFicha } from './data/normativa/registry.js'
 import { TIPO_PISO, TIPO_PISO_LABEL, normalizarTipoPiso, reglaPiso, tipoPisoEfectivo, tipoPisoInferido } from './lib/compliance/piso.js'
@@ -1406,7 +1407,7 @@ function pdaUmax(s) {
   return (p.reacond || p.requisitos)?.[k] ?? null
 }
 
-function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNotas }) {
+function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNotas, setTab = () => {}, estadoInforme = null }) {
   const [elem,      setElem]      = useState('muro')
   const [expandido, setExpandido] = useState(null)
   const [soloOk,    setSoloOk]    = useState(false)
@@ -1609,6 +1610,47 @@ function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNota
         ]}
         normativa="LOSCAT Ed.14 2026 (DITEC-MINVU) · LOFC Ed.17 2025 · DS N°15 Tabla 1 y 3 · OGUC Art. 4.5.4 · NCh352 · NCh853:2021"
       />
+      {/* ── Rampa discreta "Progreso al informe" (fuente única: estadoInforme de
+             AppInner = consolidar(construirChecks) = lo mismo que Resultados) ──── */}
+      {(() => {
+        const rampa = estadoRampaInforme({ estructuras: proy.estructuras, estadoInforme })
+        const sinSistemas = (proy.estructuras?.length || 0) === 0
+        const chip = (ok) => ({ display:'inline-flex', alignItems:'center', gap:3, fontSize:11, fontWeight:700, color: ok ? '#166534' : '#94a3b8' })
+        return (
+          <div style={{ display:'flex', alignItems:'center', gap:12, flexWrap:'wrap', background:'#f8fafc', border:'1px solid #e2e8f0', borderRadius:8, padding:'8px 14px', marginBottom:12 }}>
+            <span style={{ fontSize:11, fontWeight:800, color:'#0e6560', textTransform:'uppercase', letterSpacing:'0.05em' }}>Informe DOM</span>
+            {sinSistemas ? (
+              <span style={{ fontSize:11, color:'#94a3b8' }}>Define un sistema estructural en Diagnóstico para seguir al informe.</span>
+            ) : (
+              <>
+                <span style={{ display:'flex', gap:10 }}>
+                  {rampa.elementos.map(e => (
+                    <span key={e.key} style={chip(e.ok)}>{e.label} {e.ok ? '✓' : '—'}</span>
+                  ))}
+                </span>
+                {rampa.faltantes.length > 0 && (
+                  <span style={{ fontSize:11, color:'#b45309' }}>
+                    Falta: {[...new Set(rampa.faltantes.map(f => `${f.label} (${f.sistema})`))].join(' · ')}
+                  </span>
+                )}
+                {rampa.asignacionCompleta && rampa.cumple && (
+                  <span style={{ fontSize:11, color:'#166534', fontWeight:700 }}>✓ Listo para generar</span>
+                )}
+              </>
+            )}
+            <button
+              onClick={() => setTab(9)}
+              title="Ir a Resultados para generar el informe"
+              style={{ marginLeft:'auto', fontSize:12, fontWeight:700, cursor:'pointer', padding:'5px 14px', borderRadius:6,
+                background: rampa.destacado ? '#0e6560' : '#fff',
+                color: rampa.destacado ? '#fff' : '#0e6560',
+                border:`1.5px solid ${rampa.destacado ? '#0e6560' : '#99f6e4'}`,
+                boxShadow: rampa.destacado ? '0 1px 4px rgba(14,101,96,0.3)' : 'none' }}>
+              Generar informe DOM →
+            </button>
+          </div>
+        )
+      })()}
       {/* ── Panel de sistemas estructurales ─────────────────────────────────── */}
       {(proy.estructuras?.length > 0) && (() => {
         const SLOTS = [
@@ -7689,79 +7731,13 @@ function ResolverNVForm({ inicial, onGuardar, onCancelar, onQuitar }) {
   )
 }
 
-function TabResultados({ proy, setProy = () => {}, termica, onExportar, notas, setNotas, calcUInit, fachadas, puertas, escaleras, modulosInforme, setModulosInforme, getRFOGUC, getLetraOGUC, getRFDeLetra, ogucData, detallesIlustrados = [], resolucionesNV = {}, setResolucionesNV = () => {} }) {
-  // Fila cuyo resolver (No aplica / Acreditar por documento) está abierto en la tabla.
-  const [nvEditor, setNvEditor] = useState(null)
-  // Fallbacks defensivos por si las props no están disponibles
-  const getRFOGUC_loaded = getRFOGUC || (() => null)
-  const getLetraOGUC_loaded = getLetraOGUC || (() => null)
-  const getRFDeLetra_loaded = getRFDeLetra || (() => null)
-  const ogucDataReady = ogucData || { OGUC_TABLA1: [], OGUC_RF_LETRAS: {}, OGUC_ELEM_COL: {} }
-
-  const zona = proy.zona ? ZONAS[proy.zona] : null
-  const uso = proy.uso || ''
-
-  // ── Determinar qué módulos son requeridos normativamente ─────────────────
-  const reqTermica   = !!proy.zona
-  const reqFuego     = !!(RF_DEF[uso] && Object.values(RF_DEF[uso]).some(v => v))
-  const reqAcustica  = !!(AC_DEF[uso] && (AC_DEF[uso].entre_unidades || AC_DEF[uso].entre_pisos || AC_DEF[uso].fachada))
-  const haySistemas  = (proy.estructuras?.length || 0) > 1
-  const hayVentanas  = fachadas?.some(f => parseFloat(f.vanos) > 0 || parseFloat(f.areaFachada) > 0)
-  const hayPuertas   = (puertas || []).some(p => parseFloat(p.ancho) > 0 && parseFloat(p.alto) > 0 && p.hojaId && p.marcoId && p.selloId)
-  const _pisosNum    = Number(proy.pisos) || 0
-  const hayEscaleras = _pisosNum >= 2 || !!escaleras?.incluido
-  const hayNotas     = Object.values(notas || {}).some(v => v?.toString().trim())
-  // Hay escantillones si existe solución/capas para muro + al menos piso o techo
-  const hayEscantillones = !!(
-    (termica?.muro?.solucion || Object.keys(calcUInit || {}).some(k => (k === 'muro' || k.endsWith('::muro')) && calcUInit[k]?.capas?.length)) &&
-    (['piso','techo'].some(el =>
-      termica?.[el]?.solucion || Object.keys(calcUInit || {}).some(k => (k === el || k.endsWith('::' + el)) && calcUInit[k]?.capas?.length)
-    ))
-  )
-
-  // Valor efectivo de cada módulo: modulosInforme sobreescribe el default
-  const mods = {
-    termica:       modulosInforme?.termica       ?? true,
-    fuego:         modulosInforme?.fuego         ?? reqFuego,
-    acustica:      modulosInforme?.acustica      ?? reqAcustica,
-    sistemas:      modulosInforme?.sistemas      ?? haySistemas,
-    ventanas:      modulosInforme?.ventanas      ?? hayVentanas,
-    puertas:       modulosInforme?.puertas       ?? hayPuertas,
-    escaleras:     modulosInforme?.escaleras     ?? hayEscaleras,
-    notas:         modulosInforme?.notas         ?? hayNotas,
-    escantillones: modulosInforme?.escantillones ?? hayEscantillones,
-  }
-  function toggleMod(key) {
-    setModulosInforme(prev => ({ ...(prev || mods), [key]: !(prev?.[key] ?? mods[key]) }))
-  }
-  function resetMods() { setModulosInforme(null) }
-
-  // ── Formato de exportación ────────────────────────────────────────────────
-  const [formatoExport, setFormatoExport] = useState('pdf')
-  // ── Vista previa (modal con iframe) ───────────────────────────────────────
-  const [previewHtml, setPreviewHtml] = useState(null)
-  // ESC cierra la vista previa + bloquea scroll del body mientras está abierta
-  useEffect(() => {
-    if (!previewHtml) return
-    const onKey = (e) => { if (e.key === 'Escape') setPreviewHtml(null) }
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
-    }
-  }, [previewHtml])
-
-  const ELEMS_DEF = [
-    { key: 'muro',    label: 'Muro',            tipo: 'muro',      umax: uMaxEfectiva(proy.comuna,'muro',zona?.muro,proy.tipoObra),  rfReq: RF_ELEM_REQ('muro',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_unidades },
-    { key: 'techo',   label: 'Cubierta/Techo',  tipo: 'techumbre', umax: uMaxEfectiva(proy.comuna,'techo',zona?.techo,proy.tipoObra), rfReq: RF_ELEM_REQ('techo',uso,proy.pisos),  rwReq: AC_DEF[uso]?.entre_pisos },
-    { key: 'piso',    label: 'Piso',             tipo: 'piso',      umax: uMaxEfectiva(proy.comuna,'piso',zona?.piso,proy.tipoObra),  rfReq: RF_ELEM_REQ('piso',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_pisos },
-    { key: 'tabique', label: 'Tabique',          tipo: 'muro',      umax: null,        rfReq: RF_ELEM_REQ('tabique',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_unidades },
-    { key: 'puerta',  label: 'Puerta exterior',  tipo: 'muro',      umax: PUERTA_U[proy.zona]||null, rfReq: RF_ELEM_REQ('puerta',uso,proy.pisos,proy.zona), rwReq: null },
-  ]
-
-  const checks = useMemo(() => {
+// ── construirChecks — FUENTE ÚNICA de los checks del Resumen de verificación ───
+// La usan TabResultados (tabla + consolidación del Resumen) y AppInner (para la
+// rampa "Progreso al informe" del módulo Soluciones). Al compartir esta función,
+// la barra de Soluciones no puede diferir de lo que dice Resultados.
+// ctx: { proy, termica, calcUInit, zona (objeto ZONAS[proy.zona]), uso,
+//        escaleras, resolucionesNV, getLetraOGUC, getRFDeLetra }
+function construirChecks({ proy, termica, calcUInit, zona, uso, escaleras, resolucionesNV, getLetraOGUC, getRFDeLetra }) {
     if (!zona || !uso) return []
     // Peor U por elemento (U máximo = más exigente). Combina los U CALCULADOS
     // en Cálculo U (claves 'elem' y 'estId::elem') con el U de CATÁLOGO de las
@@ -7938,7 +7914,86 @@ function TabResultados({ proy, setProy = () => {}, termica, onExportar, notas, s
     // Sobre ese resultado se aplican las resoluciones declaradas por el profesional
     // (No aplica / Acreditado por documento), que solo actúan sobre NO_VERIFICADO.
     return aplicarResoluciones(_rows.filter(c => c.val || c.obligatorio), resolucionesNV)
-  }, [proy, termica, calcUInit, zona, uso, escaleras, resolucionesNV])
+}
+
+function TabResultados({ proy, setProy = () => {}, termica, onExportar, notas, setNotas, calcUInit, fachadas, puertas, escaleras, modulosInforme, setModulosInforme, getRFOGUC, getLetraOGUC, getRFDeLetra, ogucData, detallesIlustrados = [], resolucionesNV = {}, setResolucionesNV = () => {} }) {
+  // Fila cuyo resolver (No aplica / Acreditar por documento) está abierto en la tabla.
+  const [nvEditor, setNvEditor] = useState(null)
+  // Fallbacks defensivos por si las props no están disponibles
+  const getRFOGUC_loaded = getRFOGUC || (() => null)
+  const getLetraOGUC_loaded = getLetraOGUC || (() => null)
+  const getRFDeLetra_loaded = getRFDeLetra || (() => null)
+  const ogucDataReady = ogucData || { OGUC_TABLA1: [], OGUC_RF_LETRAS: {}, OGUC_ELEM_COL: {} }
+
+  const zona = proy.zona ? ZONAS[proy.zona] : null
+  const uso = proy.uso || ''
+
+  // ── Determinar qué módulos son requeridos normativamente ─────────────────
+  const reqTermica   = !!proy.zona
+  const reqFuego     = !!(RF_DEF[uso] && Object.values(RF_DEF[uso]).some(v => v))
+  const reqAcustica  = !!(AC_DEF[uso] && (AC_DEF[uso].entre_unidades || AC_DEF[uso].entre_pisos || AC_DEF[uso].fachada))
+  const haySistemas  = (proy.estructuras?.length || 0) > 1
+  const hayVentanas  = fachadas?.some(f => parseFloat(f.vanos) > 0 || parseFloat(f.areaFachada) > 0)
+  const hayPuertas   = (puertas || []).some(p => parseFloat(p.ancho) > 0 && parseFloat(p.alto) > 0 && p.hojaId && p.marcoId && p.selloId)
+  const _pisosNum    = Number(proy.pisos) || 0
+  const hayEscaleras = _pisosNum >= 2 || !!escaleras?.incluido
+  const hayNotas     = Object.values(notas || {}).some(v => v?.toString().trim())
+  // Hay escantillones si existe solución/capas para muro + al menos piso o techo
+  const hayEscantillones = !!(
+    (termica?.muro?.solucion || Object.keys(calcUInit || {}).some(k => (k === 'muro' || k.endsWith('::muro')) && calcUInit[k]?.capas?.length)) &&
+    (['piso','techo'].some(el =>
+      termica?.[el]?.solucion || Object.keys(calcUInit || {}).some(k => (k === el || k.endsWith('::' + el)) && calcUInit[k]?.capas?.length)
+    ))
+  )
+
+  // Valor efectivo de cada módulo: modulosInforme sobreescribe el default
+  const mods = {
+    termica:       modulosInforme?.termica       ?? true,
+    fuego:         modulosInforme?.fuego         ?? reqFuego,
+    acustica:      modulosInforme?.acustica      ?? reqAcustica,
+    sistemas:      modulosInforme?.sistemas      ?? haySistemas,
+    ventanas:      modulosInforme?.ventanas      ?? hayVentanas,
+    puertas:       modulosInforme?.puertas       ?? hayPuertas,
+    escaleras:     modulosInforme?.escaleras     ?? hayEscaleras,
+    notas:         modulosInforme?.notas         ?? hayNotas,
+    escantillones: modulosInforme?.escantillones ?? hayEscantillones,
+  }
+  function toggleMod(key) {
+    setModulosInforme(prev => ({ ...(prev || mods), [key]: !(prev?.[key] ?? mods[key]) }))
+  }
+  function resetMods() { setModulosInforme(null) }
+
+  // ── Formato de exportación ────────────────────────────────────────────────
+  const [formatoExport, setFormatoExport] = useState('pdf')
+  // ── Vista previa (modal con iframe) ───────────────────────────────────────
+  const [previewHtml, setPreviewHtml] = useState(null)
+  // ESC cierra la vista previa + bloquea scroll del body mientras está abierta
+  useEffect(() => {
+    if (!previewHtml) return
+    const onKey = (e) => { if (e.key === 'Escape') setPreviewHtml(null) }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prevOverflow
+    }
+  }, [previewHtml])
+
+  const ELEMS_DEF = [
+    { key: 'muro',    label: 'Muro',            tipo: 'muro',      umax: uMaxEfectiva(proy.comuna,'muro',zona?.muro,proy.tipoObra),  rfReq: RF_ELEM_REQ('muro',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_unidades },
+    { key: 'techo',   label: 'Cubierta/Techo',  tipo: 'techumbre', umax: uMaxEfectiva(proy.comuna,'techo',zona?.techo,proy.tipoObra), rfReq: RF_ELEM_REQ('techo',uso,proy.pisos),  rwReq: AC_DEF[uso]?.entre_pisos },
+    { key: 'piso',    label: 'Piso',             tipo: 'piso',      umax: uMaxEfectiva(proy.comuna,'piso',zona?.piso,proy.tipoObra),  rfReq: RF_ELEM_REQ('piso',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_pisos },
+    { key: 'tabique', label: 'Tabique',          tipo: 'muro',      umax: null,        rfReq: RF_ELEM_REQ('tabique',uso,proy.pisos), rwReq: AC_DEF[uso]?.entre_unidades },
+    { key: 'puerta',  label: 'Puerta exterior',  tipo: 'muro',      umax: PUERTA_U[proy.zona]||null, rfReq: RF_ELEM_REQ('puerta',uso,proy.pisos,proy.zona), rwReq: null },
+  ]
+
+  // Fuente ÚNICA (construirChecks, módulo-nivel): la misma que usa AppInner para
+  // la rampa "Progreso al informe" de Soluciones → la barra no puede diferir.
+  const checks = useMemo(
+    () => construirChecks({ proy, termica, calcUInit, zona, uso, escaleras, resolucionesNV, getLetraOGUC, getRFDeLetra }),
+    [proy, termica, calcUInit, zona, uso, escaleras, resolucionesNV]
+  )
 
   // Consolidación central de cumplimiento (motor único de estados).
   //   estadoGlobal ∈ CUMPLE / NO_CUMPLE / NO_VERIFICADO
@@ -10445,6 +10500,21 @@ function AppInner() {
       obtenerRFOGUC(destino, m2, pisos, elemId, ogucDataReady.OGUC_TABLA1, ogucDataReady.OGUC_RF_LETRAS, ogucDataReady.OGUC_ELEM_COL),
   }), [ogucDataReady])
 
+  // Estado de cumplimiento del informe — FUENTE ÚNICA (misma construirChecks +
+  // consolidar que usa TabResultados). Se computa aquí, en AppInner (siempre
+  // montado), para alimentar la rampa "Progreso al informe" del módulo Soluciones
+  // sin que pueda diferir del Resumen de Resultados.
+  const cumplimientoInforme = useMemo(() => {
+    const zonaObj = proy.zona ? ZONAS[proy.zona] : null
+    const usoVal  = proy.uso || ''
+    if (!zonaObj || !usoVal) return null
+    return consolidar(construirChecks({
+      proy, termica, calcUInit, zona: zonaObj, uso: usoVal,
+      escaleras, resolucionesNV,
+      getLetraOGUC: getLetraOGUC_loaded, getRFDeLetra: getRFDeLetra_loaded,
+    }))
+  }, [proy, termica, calcUInit, escaleras, resolucionesNV, getLetraOGUC_loaded, getRFDeLetra_loaded])
+
   // Contenido del panel de ayuda por pestaña (índice = tab)
   const ayudaData = useMemo(() => ({
     1: {
@@ -11204,7 +11274,7 @@ function AppInner() {
                   </div>
                 </div>
               )}
-              {tab === 1 && <TabSoluciones proy={proy} setProy={setProy} onAplicar={onAplicar} onEnviarCalcU={onEnviarCalcU} notas={notas} setNotas={setNotas} />}
+              {tab === 1 && <TabSoluciones proy={proy} setProy={setProy} onAplicar={onAplicar} onEnviarCalcU={onEnviarCalcU} notas={notas} setNotas={setNotas} setTab={setTab} estadoInforme={cumplimientoInforme?.estado ?? null} />}
               {tab === 2 && <TabTermica proy={proy} termica={termica} setTermica={setTermica} setTab={setTab} notas={notas} setNotas={setNotas} calcUInit={calcUInit} />}
               {tab === 3 && <TabFuego proy={proy} termica={termica} setTermica={setTermica} notas={notas} setNotas={setNotas} getLetraOGUC={getLetraOGUC_loaded} getRFDeLetra={getRFDeLetra_loaded} ogucData={ogucDataReady} escaleras={escaleras} setEscaleras={setEscaleras} />}
               {tab === 4 && <TabAcustica proy={proy} termica={termica} setTermica={setTermica} notas={notas} setNotas={setNotas} />}
