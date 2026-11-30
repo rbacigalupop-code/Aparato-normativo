@@ -24,6 +24,8 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, it, expect } from 'vitest'
 import { TabTermica } from '../App.jsx'
+import { uMaxEfectiva } from '../data/pda.js'
+import { ZONAS } from '../data.js'
 
 // Proyecto real reducido: Zona F, vivienda, UN solo sistema (entramado madera)
 // con muro y techo asignados. termica[] espeja lo que onAplicar propaga; el techo
@@ -79,5 +81,36 @@ describe('TabTermica — render: coherencia del U por sistema (clave estId::elem
   it('el badge "calc" marca que manda el U recalculado', () => {
     const html = render({ [`${EST_ID}::techo`]: { res: { U: 0.2753 } } })
     expect(html).toMatch(/calc/)
+  })
+})
+
+// ── U-máx EXIGIDA vía uMaxEfectiva (Fase 2 #2) ───────────────────────────────
+// La tabla de Térmica debe mostrar la U-máx del accesor canónico (override PDA
+// por comuna), no el valor crudo de la zona. Caso real: comuna Maule (PDA
+// talca_maule exige muro ≤ 0.45) en Zona D (cuyo muro crudo es 0.8).
+function renderProy(proy) {
+  return renderToStaticMarkup(
+    React.createElement(TabTermica, {
+      proy, termica: {}, setTermica: () => {}, setTab: () => {},
+      notas: {}, setNotas: () => {}, calcUInit: {},
+    })
+  )
+}
+
+describe('TabTermica — U-máx exigida == uMaxEfectiva (no zona cruda)', () => {
+  const ZONA = 'D', COMUNA = 'Maule'
+  const uZonaMuro = ZONAS[ZONA].muro                                   // 0.8 (crudo)
+  const uEfMuro   = uMaxEfectiva(COMUNA, 'muro', uZonaMuro, 'nueva')   // 0.45 (PDA manda)
+  const proy = { zona: ZONA, uso: 'Vivienda', comuna: COMUNA, pisos: '1', tipoObra: 'nueva', estructuras: [] }
+
+  it('sanity: el override de PDA cambia el valor (si no, el test no prueba nada)', () => {
+    expect(uEfMuro).toBe(0.45)
+    expect(uEfMuro).not.toBe(uZonaMuro)
+  })
+
+  it('la tabla muestra "≤ 0.45" (uMaxEfectiva), NO "≤ 0.8" (zona cruda)', () => {
+    const html = renderProy(proy)
+    expect(html).toContain(`≤ ${uEfMuro}`)
+    expect(html).not.toContain(`≤ ${uZonaMuro}`)
   })
 })

@@ -2454,10 +2454,14 @@ export function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas,
   const set = (id, field, val) => setTermica(t => ({ ...t, [id]: { ...(t[id] || {}), [field]: val } }))
 
   // Verificación SOLO térmica (U). La RF se evalúa en la pestaña 4 · Fuego.
+  // U-máx EXIGIDA vía uMaxEfectiva (misma fuente que Cálculo U, Resumen y
+  // Soluciones): aplica el override de PDA por comuna y el estándar de
+  // reacondicionamiento. Antes se usaba zona?.[elem] CRUDO → divergía donde hay
+  // PDA (p. ej. Maule exige muro ≤ 0.45, no el 0.8 de la zona D).
   const ELEMS = [
-    { id:'muro',    label:'Muro',            umax: zona?.muro },
-    { id:'techo',   label:'Techo/Cubierta',  umax: zona?.techo },
-    { id:'piso',    label:'Piso',            umax: zona?.piso },
+    { id:'muro',    label:'Muro',            umax: uMaxEfectiva(proy.comuna, 'muro',  zona?.muro,  proy.tipoObra) },
+    { id:'techo',   label:'Techo/Cubierta',  umax: uMaxEfectiva(proy.comuna, 'techo', zona?.techo, proy.tipoObra) },
+    { id:'piso',    label:'Piso',            umax: uMaxEfectiva(proy.comuna, 'piso',  zona?.piso,  proy.tipoObra) },
     { id:'tabique', label:'Tabique',         umax: null },
     { id:'ventana', label:'Ventana',         umax: null },
     { id:'puerta',  label:'Puerta exterior', umax: PUERTA_U[proy.zona]||null },
