@@ -10414,7 +10414,11 @@ function AdminPanel({ onOverridesChanged }) {
   )
 }
 
-function AppInner() {
+// Exportado (además de usarse vía <App/>) para el smoke test de render: permite
+// montar AppInner con un AuthContext falso y detectar errores en tiempo de render
+// (p. ej. TDZ: usar una variable antes de declararla), que el build y los tests
+// unitarios NO atrapan porque no renderizan este árbol. Ver app_render.test.jsx.
+export function AppInner() {
   const { user, perfil, orgActual, isAdmin, tokens, consumirToken } = useAuth()
   const [theme, setTheme] = useTheme('base')
   const [appMode, setAppMode] = useState('normativo')   // 'normativo' | 'energetico'
