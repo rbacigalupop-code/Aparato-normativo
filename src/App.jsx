@@ -2441,7 +2441,9 @@ function TabSoluciones({ proy, setProy, onAplicar, onEnviarCalcU, notas, setNota
 }
 
 // ─── PESTAÑA TÉRMICA ───────────────────────────────────────────────────────────
-function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUInit }) {
+// Exportado (además de renderizarse en la app) para el test de render jsdom que
+// blinda la coherencia del U por sistema: ver tabtermica_render.test.jsx.
+export function TabTermica({ proy, termica, setTermica, setTab, notas, setNotas, calcUInit }) {
   const zona = proy.zona ? ZONAS[proy.zona] : null
   const uso = proy.uso || 'Vivienda'
   const set = (id, field, val) => setTermica(t => ({ ...t, [id]: { ...(t[id] || {}), [field]: val } }))
