@@ -6,6 +6,7 @@ import { sugerirMejorasTermicas, peorUPorElemento, uEfectivo, uCumpleMax } from 
 import { ESTADO, estadoDeCheck, consolidar, etiquetaEstado, aplicarResoluciones } from './lib/compliance/status.js'
 import { estadoRampaInforme } from './lib/compliance/rampa.js'
 import { construirChecks } from './lib/compliance/checks.js'
+import { rfDeLetraElemento } from './lib/compliance/rfExigida.js'
 import { parsearCapasString, validarCapasParaCalculo } from './lib/compliance/capas.js'
 import { LISTADO_LOSCAT, validarVigenciaFicha } from './data/normativa/registry.js'
 import { TIPO_PISO, TIPO_PISO_LABEL, normalizarTipoPiso, reglaPiso, tipoPisoEfectivo, tipoPisoInferido } from './lib/compliance/piso.js'
@@ -3537,14 +3538,10 @@ function TabFuego({ proy, termica, setTermica, notas, setNotas, getLetraOGUC, ge
   // ── Resolución RF según OGUC Tabla 1 cuando hay m² y destino OGUC ──────────
   const destinoOGUC = proy.destinoOGUC || (USO_TO_OGUC[uso]?.length === 1 ? USO_TO_OGUC[uso][0] : '')
   const letraOGUC   = letraOGUCFn(destinoOGUC, proy.superficie, proy.pisos)
-  // Si hay letra OGUC, usar Tabla de elementos; si no, fallback a RF_DEF/RF_PISOS
-  const rfReqFromOGUC = (elemId) => {
-    if (letraOGUC) {
-      const col = ogucDataReady.OGUC_ELEM_COL[elemId]
-      return col ? (getRFDeLetraFn(letraOGUC, elemId) || null) : null
-    }
-    return null
-  }
+  // RF OGUC por elemento vía el accesor canónico (rfExigida.js), el MISMO que usa
+  // el Resumen (construirChecks) → no pueden divergir. Devuelve solo el valor OGUC
+  // (o null); los fallbacks RF_DEF/RF_PISOS se aplican por elemento en `elems`.
+  const rfReqFromOGUC = (elemId) => rfDeLetraElemento(letraOGUC, elemId, getRFDeLetraFn)
   const usaTablaOGUC = !!letraOGUC
 
   // RF desde soluciones constructivas aplicadas + material seleccionado en

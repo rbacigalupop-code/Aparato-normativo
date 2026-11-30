@@ -20,8 +20,9 @@ import { rfEfectivo } from './fuego.js'
 import { rfStringToNumber, requiereCajaEscalera } from '../engines/fire.js'
 import { rwFachadaCompuesta, lnwConMejora } from '../engines/acoustic.js'
 import { uMaxEfectiva } from '../../data/pda.js'
+import { letraOGUCDe, rfDeLetraElemento } from './rfExigida.js'
 import {
-  RF_DEF, RF_PISOS, USO_TO_OGUC, AC_DEF, AC_IMPACT_DEF, PUERTA_U, MAT_ESCAL,
+  RF_DEF, RF_PISOS, AC_DEF, AC_IMPACT_DEF, PUERTA_U, MAT_ESCAL,
 } from '../../data.js'
 
 const rfN = rfStringToNumber
@@ -58,18 +59,15 @@ export function construirChecks({ proy, termica, calcUInit, zona, uso, escaleras
     //
     // Workaround: usar la MISMA cadena que TabFuego (getLetraOGUC +
     // getRFDeLetra). Bypassa obtenerRFOGUC entera, garantiza coherencia.
-    const _destinoOGUC = proy.destinoOGUC || (USO_TO_OGUC[uso]?.length === 1 ? USO_TO_OGUC[uso][0] : '')
-    const _letraOgucR  = _destinoOGUC && proy.superficie && getLetraOGUC
-      ? getLetraOGUC(_destinoOGUC, parseFloat(proy.superficie) || 0, parseInt(proy.pisos) || 1)
-      : null
-    const _ogucRfEsc   = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'escaleras')  : null
-    const _ogucRfCub   = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'cubierta')   : null
-    const _ogucRfCaja  = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'cajas_esc')  : null
-    // Estructura y muros de separación: MISMA fuente que el Módulo Fuego (OGUC
-    // Tabla 1 por letra+columna primero). Antes el Resumen saltaba este paso y
-    // mostraba RF_PISOS/RF_DEF, divergiendo de la pestaña Fuego (p. ej. F30 vs F60).
-    const _ogucRfEstr  = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'estructura') : null
-    const _ogucRfMuros = _letraOgucR && getRFDeLetra ? getRFDeLetra(_letraOgucR, 'muros_sep')  : null
+    // Letra OGUC + RF por elemento vía el accesor canónico (rfExigida.js), mismo
+    // que usa el Módulo Fuego → no pueden divergir. El accesor devuelve SOLO el
+    // valor OGUC; los fallbacks (RF_PISOS/RF_DEF) se aplican abajo, por elemento.
+    const _letraOgucR  = letraOGUCDe({ destinoOGUC: proy.destinoOGUC, uso, superficie: proy.superficie, pisos: proy.pisos }, getLetraOGUC)
+    const _ogucRfEsc   = rfDeLetraElemento(_letraOgucR, 'escaleras',  getRFDeLetra)
+    const _ogucRfCub   = rfDeLetraElemento(_letraOgucR, 'cubierta',   getRFDeLetra)
+    const _ogucRfCaja  = rfDeLetraElemento(_letraOgucR, 'cajas_esc',  getRFDeLetra)
+    const _ogucRfEstr  = rfDeLetraElemento(_letraOgucR, 'estructura', getRFDeLetra)
+    const _ogucRfMuros = rfDeLetraElemento(_letraOgucR, 'muros_sep',  getRFDeLetra)
     const _rfReqEsc    = _ogucRfEsc  || RF_DEF[uso]?.escaleras || 'F0'
     const _rfReqCub    = _ogucRfCub  || RF_DEF[uso]?.cubierta  || 'F0'
     const _rfReqCaja   = _ogucRfCaja || RF_DEF[uso]?.cajas_esc || null
