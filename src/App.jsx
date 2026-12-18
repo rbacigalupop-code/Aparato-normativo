@@ -3273,42 +3273,42 @@ function CalcRFEscalera({ proy, letraOGUC, rfReqEscalera, rfReqCaja, matId: matI
         <b style={{ color:'#0f766e' }}>OGUC Art. 4.5.7 — Escaleras de evacuación:</b> Todo edificio con más de un piso debe
         contar con escaleras de evacuación. Las escaleras deben ser construidas con materiales cuya RF
         cumpla lo señalado en la Tabla 1 del Tít. 4 Cap. 3, columna (9). La <b>caja de escalera</b> (recinto
-        de protección) se exige según uso y número de pisos, con RF según columna (4) de la misma tabla.
+        de protección) se exige según uso y número de pisos, con RF según columna (2) de la misma tabla.
         <br/>
         <b style={{ color:'#0f766e' }}>Referencia de columnas OGUC Tabla 1:</b>{' '}
-        Col. (4) → Cajas de escalera, ascensores y ductos &nbsp;·&nbsp; Col. (9) → Escaleras
+        Col. (2) → Muros zona vertical de seguridad y caja de escalera &nbsp;·&nbsp; Col. (7) → Escaleras
       </div>
 
       {/* Resumen de exigencias */}
       <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:10, marginBottom:14 }}>
-        {/* Escalera propia — Col. 9 */}
+        {/* Escalera propia — Col. 7 */}
         <div style={{ background: rfReqEscalera ? '#fef2f2' : '#f8fafc',
           border:`1.5px solid ${rfReqEscalera ? '#fca5a5' : '#e2e8f0'}`,
           borderRadius:7, padding:'10px 12px' }}>
           <div style={{ fontSize:10, color:'#64748b', fontWeight:700, textTransform:'uppercase',
-            letterSpacing:'0.05em', marginBottom:4 }}>Escalera — Col. (9)</div>
+            letterSpacing:'0.05em', marginBottom:4 }}>Escalera — Col. (7)</div>
           <div style={{ fontSize:18, fontWeight:900, color: rfReqEscalera ? '#dc2626' : '#94a3b8' }}>
             {rfReqEscalera ? `≥ ${rfReqEscalera}` : '—'}
           </div>
           <div style={{ fontSize:10, color:'#64748b', marginTop:2 }}>
             {letraOGUC
-              ? `Letra ${letraOGUC.toUpperCase()} · OGUC Tabla 1 Col. (9)`
+              ? `Letra ${letraOGUC.toUpperCase()} · OGUC Tabla 1 Col. (7)`
               : 'Ingresa m² y destino para calcular con Tabla 1'}
           </div>
         </div>
-        {/* Caja de escalera — Col. 4 */}
+        {/* Caja de escalera — Col. 2 */}
         <div style={{ background: necesitaCaja ? '#fff7ed' : '#f0fdf4',
           border:`1.5px solid ${necesitaCaja ? '#fed7aa' : '#86efac'}`,
           borderRadius:7, padding:'10px 12px' }}>
           <div style={{ fontSize:10, color:'#64748b', fontWeight:700, textTransform:'uppercase',
-            letterSpacing:'0.05em', marginBottom:4 }}>Caja de escalera — Col. (4)</div>
+            letterSpacing:'0.05em', marginBottom:4 }}>Caja de escalera — Col. (2)</div>
           <div style={{ fontSize:18, fontWeight:900, color: necesitaCaja ? '#d97706' : '#166534' }}>
             {necesitaCaja ? (rfReqCaja ? `≥ ${rfReqCaja}` : '—') : 'No exigida'}
           </div>
           <div style={{ fontSize:10, color:'#64748b', marginTop:2 }}>
             {necesitaCaja
               ? (letraOGUC
-                  ? `Letra ${letraOGUC.toUpperCase()} · OGUC Tabla 1 Col. (4)`
+                  ? `Letra ${letraOGUC.toUpperCase()} · OGUC Tabla 1 Col. (2)`
                   : 'OGUC Art. 4.5.7 — obligatoria por uso/pisos')
               : `${pisos} piso(s) · uso ${uso || '—'} → no requiere caja cerrada`}
           </div>
@@ -3592,10 +3592,10 @@ function TabFuego({ proy, termica, setTermica, notas, setNotas, getLetraOGUC, ge
   const elems = [
     { id:'estructura', label:'Estructura principal',
       rfReq: rfReqFromOGUC('estructura') || (proy.pisos ? RF_PISOS(uso, proy.pisos) : rfDef.estructura),
-      obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (2) soporte de cargas sobre terreno` : 'RF según uso y pisos. LOFC Ed.17 A.1–A.4. Ingresa superficie m² para aplicar Tabla 1 OGUC.' },
+      obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (5) elementos soportantes verticales` : 'RF según uso y pisos. LOFC Ed.17 A.1–A.4. Ingresa superficie m² para aplicar Tabla 1 OGUC.' },
     { id:'muros_sep',  label:'Muros de separación entre propietarios / destinos',
       rfReq: rfReqFromOGUC('muros_sep') || rfDef.muros_sep,
-      obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (3) muros entre distintos propietarios o destinos` : 'OGUC Art. 4.5.4. Ingresa superficie m² para aplicar Tabla 1 OGUC.' },
+      obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (4) muros divisorios entre unidades` : 'OGUC Art. 4.5.4. Ingresa superficie m² para aplicar Tabla 1 OGUC.' },
     // Cajas de escalera y Escaleras: sólo aparecen en la tabla cuando corresponde
     // (edificación ≥ 2 pisos, o 1 piso con habilitación manual del usuario).
     ...(mostrarEscaleras ? [
@@ -3607,14 +3607,14 @@ function TabFuego({ proy, termica, setTermica, notas, setNotas, getLetraOGUC, ge
       { id:'cajas_esc',  label:'Cajas de escalera / ascensores / ductos',
         rfReq: rfReqFromOGUC('cajas_esc'),
         noAplica: !_cajaEnUso,
-        obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (4) cajas de escalera` : _cajaEnUso ? 'OGUC Art. 4.5.7 — caja de escalera exigida según uso y pisos.' : 'OGUC Art. 4.5.7 — caja de escalera no exigida para este uso/pisos.' },
+        obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (2) muros zona vertical de seguridad y caja de escalera` : _cajaEnUso ? 'OGUC Art. 4.5.7 — caja de escalera exigida según uso y pisos.' : 'OGUC Art. 4.5.7 — caja de escalera no exigida para este uso/pisos.' },
       { id:'escaleras',  label:'Escaleras / Vías de escape',
         rfReq: rfReqFromOGUC('escaleras') || rfDef.escaleras,
-        obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (9) escaleras` : 'OGUC Art. 4.5.7. Verificar ensayo NCh850 específico.' },
+        obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (7) escaleras` : 'OGUC Art. 4.5.7. Verificar ensayo NCh850 específico.' },
     ] : []),
     { id:'cubierta',   label:'Cubierta',
       rfReq: rfReqFromOGUC('cubierta') || rfDef.cubierta,
-      obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (7) cubierta` : 'OGUC Art. 4.5.5.' },
+      obs: usaTablaOGUC ? `OGUC Tít. 4 Cap. 3 Tabla 1 — Letra ${letraOGUC} · Col. (9) techumbre incluido cielo falso` : 'OGUC Art. 4.5.5.' },
   ]
 
   return (
@@ -8272,12 +8272,14 @@ ${glaserHtml}`
     // ── Tabla RF — aplicando OGUC Tít. 4 Cap. 3 Tabla 1 cuando hay m² ─────────
     const _destOGUCRpt = proy.destinoOGUC || (USO_TO_OGUC[uso]?.length===1 ? USO_TO_OGUC[uso][0] : '')
     const _letraRpt    = getLetraOGUC_loaded(_destOGUCRpt, proy.superficie, proy.pisos)
+    // Columnas OGUC Tabla 1 (Art. 4.3.3) por su número OFICIAL de grupo — ver
+    // OGUC_ELEM_COL en ogucData.js. (col se indexa directo en OGUC_RF_LETRAS.)
     const rfElemDefsRpt = [
-      { id:'estructura', label:'Estructura principal (sobre terreno)',  col:2, colLabel:'(2)' },
-      { id:'muros_sep',  label:'Muros separación entre propietarios',   col:3, colLabel:'(3)' },
-      { id:'cajas_esc',  label:'Cajas de escalera / ascensores',        col:4, colLabel:'(4)' },
-      { id:'escaleras',  label:'Escaleras / Vías de escape',            col:9, colLabel:'(9)' },
-      { id:'cubierta',   label:'Cubierta',                              col:7, colLabel:'(7)' },
+      { id:'estructura', label:'Estructura principal (sobre terreno)',  col:5, colLabel:'(5)' },
+      { id:'muros_sep',  label:'Muros separación entre propietarios',   col:4, colLabel:'(4)' },
+      { id:'cajas_esc',  label:'Cajas de escalera / ascensores',        col:2, colLabel:'(2)' },
+      { id:'escaleras',  label:'Escaleras / Vías de escape',            col:7, colLabel:'(7)' },
+      { id:'cubierta',   label:'Cubierta (techumbre + cielo falso)',    col:9, colLabel:'(9)' },
       { id:'entrepisos', label:'Entrepisos / Losas de separación',      col:8, colLabel:'(8)' },
     ]
     const rfFromSol = {
@@ -8825,7 +8827,7 @@ ${puertasIncompletas.length ? `<div style="font-size:9pt;color:#92400e;backgroun
   <tr>
     <td><b>Escalera (peldaños + estructura)</b></td>
     <td><b>${rfReqEsc || '—'}</b></td>
-    <td>OGUC Tabla 1 Col. (9)</td>
+    <td>OGUC Tabla 1 Col. (7)</td>
     <td>${rfReqEsc
       ? `<span class="${cumpleEsc ? 'badge-ok' : 'badge-no'}">${cumpleEsc ? 'CUMPLE' : 'NO CUMPLE'}</span>`
       : '<span style="color:#94a3b8">Sin exigencia para este uso/pisos</span>'}</td>
@@ -8833,7 +8835,7 @@ ${puertasIncompletas.length ? `<div style="font-size:9pt;color:#92400e;backgroun
   <tr>
     <td><b>Caja de escalera (recinto de protección)</b></td>
     <td><b>${rfReqCajaEsc || '—'}</b></td>
-    <td>OGUC Tabla 1 Col. (4)</td>
+    <td>OGUC Tabla 1 Col. (2)</td>
     <td>${necesitaCaja
       ? (rfReqCajaEsc
         ? `<span class="${cumpleEsc ? 'badge-ok' : 'badge-no'}">${cumpleEsc ? 'CUMPLE' : 'NO CUMPLE'}</span>`
@@ -8868,7 +8870,7 @@ ${alternativasOk.length > 0 ? `
 
 <div style="font-size:8.5pt;color:#64748b;margin-top:10px;line-height:1.5;border-top:1px solid #e2e8f0;padding-top:6px">
   <b>Normas de respaldo:</b> OGUC Art. 4.5.7 · LOFC Ed.17 2025 Tabla A2/A4/A6 · NCh430 (hormigón armado) · NCh850 (ensayo experimental de RF) · Eurocódigo 5 §4.2 (madera, método de la sección residual).
-  La <b>caja de escalera</b> (recinto cerrado) debe garantizar evacuación segura — sus muros perimetrales y la puerta de acceso requieren RF según Col. (4) de la Tabla 1.
+  La <b>caja de escalera</b> (recinto cerrado) debe garantizar evacuación segura — sus muros perimetrales y la puerta de acceso requieren RF según Col. (2) de la Tabla 1.
 </div>`
     }
 

@@ -28,16 +28,20 @@ export const ESTRUCTURAS=["Hormigon armado","Albanileria confinada","Albanileria
 export const RF_DEF={Vivienda:{estructura:"F30",muros_sep:"F60",escaleras:"F60",cubierta:"F15"},Educacion:{estructura:"F60",muros_sep:"F60",escaleras:"F90",cubierta:"F30"},Salud:{estructura:"F90",muros_sep:"F90",escaleras:"F120",cubierta:"F30"},Oficina:{estructura:"F60",muros_sep:"F60",escaleras:"F90",cubierta:"F30"},Comercio:{estructura:"F60",muros_sep:"F60",escaleras:"F90",cubierta:"F30"},Industrial:{estructura:"F90",muros_sep:"F90",escaleras:"F120",cubierta:"F60"}};
 
 // ─── OGUC Tít. 4 Cap. 3 — Tabla de elementos de construcción ─────────────────
-// Cada letra (a/b/c/d) define los RF mínimos por tipo de elemento constructivo:
-// col 1: Soporte cargas subterráneo
-// col 2: Soporte cargas sobre terreno (estructura principal, pilares, vigas, muros portantes)
-// col 3: Muros separación entre distintos propietarios o destinos
-// col 4: Cajas de escalera, ascensores y ductos
-// col 5: Muros separación entre unidades del mismo destino
-// col 6: Paredes interiores divisorias no estructurales de una unidad
-// col 7: Cubierta (cuando separa recintos habitables de recintos no habitables)
-// col 8: Entrepisos / Cubierta sin función de separación
-// col 9: Escaleras
+// Cada letra (a/b/c/d) define los RF mínimos por tipo de elemento constructivo.
+// ORDEN OFICIAL de las columnas OGUC Tabla 1 (Art. 4.3.3) — corregido 2026-12-18
+// tras el reporte de Martín (antes esta descripción estaba corrida, lo que llevó
+// a mapear mal OGUC_ELEM_COL: cubierta leía la col de escaleras, estructura la de
+// muros de seguridad, etc.). Verificado vs Modulor + SVEA + formato MINVU AF-01:
+// col 1: Muros cortafuego
+// col 2: Muros zona vertical de seguridad y caja de escalera   → cajas_esc
+// col 3: Muros caja de ascensores
+// col 4: Muros divisorios entre unidades (hasta la cubierta)   → muros_sep
+// col 5: Elementos soportantes verticales (estructura)          → estructura
+// col 6: Muros no soportantes y tabiques
+// col 7: Escaleras                                              → escaleras
+// col 8: Elementos soportantes horizontales                    → entrepisos
+// col 9: Techumbre incluido cielo falso                        → cubierta
 // ─── OGUC DATA MOVED TO SUPABASE ──────────────────────────────────────────────
 // OGUC_RF_LETRAS, OGUC_TABLA1, OGUC_ELEM_COL are now loaded from Supabase via ogucData.js
 // This reduces bundle size by ~50kb while keeping data dynamic and updatable
@@ -93,11 +97,11 @@ export const RF_PISOS=(tipo,pisos)=>{const n=parseInt(pisos)||1;if(tipo==="Indus
 // id: 'muro' | 'techo'/'techumbre' | 'piso' | 'tabique' | 'puerta' | 'ventana'
 // FUENTE ÚNICA para Soluciones, Térmica, Resultados e Informe. La pestaña Fuego
 // usa la Tabla 1 OGUC por letra cuando hay superficie+destino (más precisa) y
-// evalúa muros_sep (col 3) como fila propia — no confundir con el muro perimetral.
-//   muro:    perimetral portante → col (2) soporte de cargas ≈ RF_PISOS
+// evalúa muros_sep (col 4) como fila propia — no confundir con el muro perimetral.
+//   muro:    perimetral portante → col (5) soportantes verticales ≈ RF_PISOS
 //   piso:    entrepiso soportante → col (8) ≈ RF_PISOS
-//   techo:   cubierta → col (7) = RF_DEF.cubierta
-//   tabique: separación entre unidades → col (3)/(5) = RF_DEF.muros_sep
+//   techo:   techumbre + cielo falso → col (9) = RF_DEF.cubierta
+//   tabique: separación entre unidades → col (4) = RF_DEF.muros_sep
 //   puerta:  puerta exterior → PUERTA_RF por zona (módulo puertas)
 export const RF_ELEM_REQ=(id,uso,pisos,zona)=>{
   const rfDef=RF_DEF[uso]||{};

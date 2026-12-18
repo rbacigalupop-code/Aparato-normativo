@@ -123,9 +123,13 @@ describe('Exigencia RF — fuente única OGUC (Resumen == módulo Fuego)', () =>
   const OGUC_RF_LETRAS_REAL = {
     d: { 1: 'F120', 2: 'F60', 3: 'F60', 4: 'F60', 5: 'F30', 6: null, 7: null, 8: 'F30', 9: 'F15' },
   }
+  // Mapeo elemento→columna CORREGIDO (2026-12-18) al orden oficial de la OGUC
+  // Tabla 1: estructura=soportantes verticales (5), muros_sep=divisorios (4),
+  // cajas_esc=zona seg./caja escalera (2), cubierta=techumbre+cielo falso (9),
+  // escaleras (7). Antes estaba corrido (estructura:2, cubierta:7, escaleras:9).
   const OGUC_ELEM_COL_REAL = {
-    estructura: 2, muros_sep: 3, cajas_esc: 4, muros_mismo: 5,
-    paredes_div: 6, cubierta: 7, entrepisos: 8, escaleras: 9,
+    estructura: 5, muros_sep: 4, cajas_esc: 2, muros_mismo: 3,
+    paredes_div: 6, cubierta: 9, entrepisos: 8, escaleras: 7,
   }
 
   const uso = 'Vivienda'      // uso interno de la app
@@ -157,19 +161,31 @@ describe('Exigencia RF — fuente única OGUC (Resumen == módulo Fuego)', () =>
     }
   })
 
-  it('Estructura ≥ F60 por OGUC (no el F30 genérico de RF_PISOS)', () => {
-    expect(rfResumen.estructura).toBe('F60')
-    expect(RF_PISOS(uso, pisos)).toBe('F30')        // el fallback genérico (bug previo)
-    expect(rfResumen.estructura).not.toBe(RF_PISOS(uso, pisos))
+  // CORRECCIÓN 2026-12-18: la estructura (elementos soportantes verticales) en
+  // Letra D es F30 por OGUC col (5) — que COINCIDE con RF_PISOS. El F60 anterior
+  // salía de leer la col (2) equivocada (muros zona seguridad). RF_PISOS siempre
+  // fue el valor correcto para la estructura.
+  it('Estructura → F30 por OGUC col (5), coincide con RF_PISOS', () => {
+    expect(oguc('estructura')).toBe('F30')
+    expect(rfResumen.estructura).toBe('F30')
+    expect(rfResumen.estructura).toBe(RF_PISOS(uso, pisos))
   })
 
-  it('Muros de separación → F60 (OGUC col 3)', () => {
+  it('Muros de separación → F60 (OGUC col (4) divisorios entre unidades)', () => {
     expect(rfResumen.muros_sep).toBe('F60')
   })
 
-  it('Cubierta → F15: OGUC col 7 vacía en Letra D, cae a RF_DEF (ambas vistas igual)', () => {
-    expect(oguc('cubierta')).toBe(null)
+  // CORRECCIÓN 2026-12-18 (reporte de Martín): la techumbre/cielo falso en Letra D
+  // es F15 por OGUC col (9) — NO N.R. ni el F30 del fallback. Antes leía la col (7)
+  // (escaleras = null en D) y caía a RF_DEF → F30 en destinos no-vivienda.
+  it('Cubierta/cielo falso → F15 por OGUC col (9), directo (no fallback)', () => {
+    expect(oguc('cubierta')).toBe('F15')
     expect(rfResumen.cubierta).toBe('F15')
+  })
+
+  // La escalera en Letra D es N.R. por OGUC col (7) — antes leía col (9) = F15.
+  it('Escaleras → N.R. por OGUC col (7) en Letra D', () => {
+    expect(oguc('escaleras')).toBe(null)
   })
 })
 

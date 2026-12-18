@@ -24,12 +24,13 @@ const OGUC_TABLA1_REAL = {
   Habitacional: [{ m2Min: 0, m2Max: Infinity, letras: ['d', 'd', 'c', 'c', 'b', 'a', 'a'] }],
 }
 const OGUC_RF_LETRAS_REAL = {
-  d: { 1: 'F120', 2: 'F60', 3: 'F60', 4: 'F60', 5: 'F30', 6: null, 7: null, 8: 'F30', 9: 'F15' },
-  c: { 1: 'F120', 2: 'F60', 3: 'F30', 4: 'F60', 5: 'F30', 6: null, 7: null, 8: 'F30', 9: 'F30' },
+  d: { 1: 'F120', 2: 'F60', 3: 'F60', 4: 'F60', 5: 'F30', 6: null,   7: null,   8: 'F30', 9: 'F15' },
+  c: { 1: 'F120', 2: 'F90', 3: 'F60', 4: 'F60', 5: 'F60', 6: null,   7: 'F15',  8: 'F60', 9: 'F30' },
 }
+// Mapeo CORREGIDO 2026-12-18 al orden oficial OGUC Tabla 1 (ver ogucData.js).
 const OGUC_ELEM_COL_REAL = {
-  estructura: 2, muros_sep: 3, cajas_esc: 4, muros_mismo: 5,
-  paredes_div: 6, cubierta: 7, entrepisos: 8, escaleras: 9,
+  estructura: 5, muros_sep: 4, cajas_esc: 2, muros_mismo: 3,
+  paredes_div: 6, cubierta: 9, entrepisos: 8, escaleras: 7,
 }
 const getLetraOGUC = (destino, m2, pisos) => obtenerLetraOGUC(destino, m2, pisos, OGUC_TABLA1_REAL)
 const getRFDeLetra = (letra, elemId) => obtenerRFdeLetra(letra, elemId, OGUC_RF_LETRAS_REAL, OGUC_ELEM_COL_REAL)

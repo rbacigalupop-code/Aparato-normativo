@@ -12,15 +12,32 @@ const OGUC_RF_LETRAS_LOCAL = {
   d: { 1:'F120', 2:'F60',  3:'F60',  4:'F60',  5:'F30',  6:null,   7:null,   8:'F30',  9:'F15'  },
 }
 
+// Mapeo elemento → columna de la OGUC Tabla 1 (Art. 4.3.3). Los números de
+// COLUMNA deben corresponder al orden OFICIAL de los grupos de la tabla:
+//   (1) Muros cortafuego
+//   (2) Muros zona vertical de seguridad y caja de escalera
+//   (3) Muros caja de ascensores
+//   (4) Muros divisorios entre unidades (hasta la cubierta)
+//   (5) Elementos soportantes verticales      ← estructura
+//   (6) Muros no soportantes y tabiques
+//   (7) Escaleras                              ← escaleras
+//   (8) Elementos soportantes horizontales     ← entrepisos
+//   (9) Techumbre incluido cielo falso         ← cubierta
+// CORRECCIÓN 2026-12-18 (reporte de Martín, verificado vs Modulor + SVEA +
+// formato MINVU AF-01): antes el mapeo era secuencial (estructura:2, cubierta:7,
+// escaleras:9…), corrido respecto al orden oficial. Eso hacía, p. ej., que la
+// techumbre en tipo D exigiera F-30 (fallback) en vez de F-15, y la estructura
+// F-60 (col 2) en vez de F-30 (col 5). Los VALORES de OGUC_RF_LETRAS ya estaban
+// bien por columna; solo este mapeo de nombres estaba mal.
 const OGUC_ELEM_COL_LOCAL = {
-  estructura:   2,
-  muros_sep:    3,
-  cajas_esc:    4,
-  muros_mismo:  5,
-  paredes_div:  6,
-  cubierta:     7,
-  entrepisos:   8,
-  escaleras:    9,
+  estructura:   5,   // Elementos soportantes verticales
+  muros_sep:    4,   // Muros divisorios entre unidades
+  cajas_esc:    2,   // Muros zona vertical de seguridad y caja de escalera
+  muros_mismo:  3,   // Muros caja de ascensores (clave sin uso hoy)
+  paredes_div:  6,   // Muros no soportantes y tabiques (clave sin uso hoy)
+  cubierta:     9,   // Techumbre incluido cielo falso
+  entrepisos:   8,   // Elementos soportantes horizontales
+  escaleras:    7,   // Escaleras
 }
 
 const OGUC_TABLA1_LOCAL = {
