@@ -12,6 +12,7 @@ import { LISTADO_LOSCAT, validarVigenciaFicha } from './data/normativa/registry.
 import { TIPO_PISO, TIPO_PISO_LABEL, normalizarTipoPiso, reglaPiso, tipoPisoEfectivo, tipoPisoInferido } from './lib/compliance/piso.js'
 import { rfSolucionPorElemento, rfEfectivo } from './lib/compliance/fuego.js'
 import { glaserLabelLayout } from './lib/charts/glaserLabels.js'
+import { elevacionPuertaSVG, elevacionVentanaSVG, colorMarcoDeNombre, tipoVidrioDeNombre } from './lib/charts/elevaciones.js'
 import { rfStringToNumber, obtenerLetraOGUC, obtenerRFdeLetra, obtenerRFOGUC, requiereCajaEscalera, evaluarSeccionResidual } from './lib/engines/fire.js'
 import { homologarSolucion } from './lib/engines/homologacion.js'
 import { rwFachadaCompuesta, MEJORAS_IMPACTO_PISO, lnwConMejora } from './lib/engines/acoustic.js'
@@ -6286,6 +6287,18 @@ function TabVentana({ proy, fachadas, setFachadas, fachadasNextId, setFachadasNe
         <div style={{ fontSize: 11, color: '#64748b', marginTop: 8 }}>
           Son las medidas <b>reales</b> de tu ventana (no por m²): <b>Ag</b> = vidrio transparente · <b>Af</b> = marco/perfiles · <b>Ag + Af = ventana completa</b> · <b>Lg</b> = perímetro del vidrio. El Uw resultante ya queda expresado por m².
         </div>
+        {/* Elevación (vista frontal) en vivo del tipo que se está configurando */}
+        {parseFloat(winW) > 0 && parseFloat(winH) > 0 && (() => {
+          const svg = elevacionVentanaSVG({
+            anchoM: parseFloat(winW), altoM: parseFloat(winH),
+            nPanos: Math.max(1, parseInt(winN) || 1),
+            tipoVidrio: vidrio ? tipoVidrioDeNombre(vidrio) : 'DVH',
+            colorMarco: marco ? colorMarcoDeNombre(marco) : '#9ca3af',
+            marcoB: parseFloat(winB) || 0.06,
+            etiqueta: 'Vista frontal',
+          })
+          return <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center' }} title="Elevación — vista frontal"><div style={{ width: 160 }} dangerouslySetInnerHTML={{ __html: svg }} /></div>
+        })()}
         {resUw && (
           <div style={{ marginTop: 12, padding: '10px 14px', background: '#f0fdfa', borderRadius: 8, border: '1px solid #99f6e4' }}>
             <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 4 }}>
@@ -6860,6 +6873,13 @@ function TabPuerta({ proy, puertas, setPuertas, puertasNextId, setPuertasNextId,
                   </div>
                 </div>
               )}
+              {/* Elevación (vista frontal) en vivo del tipo elegido */}
+              {parseFloat(p.ancho) > 0 && parseFloat(p.alto) > 0 && p.hojaId && (() => {
+                const hoja = PUERTA_HOJAS.find(h => h.id === p.hojaId)
+                if (!hoja) return null
+                const svg = elevacionPuertaSVG({ anchoM: parseFloat(p.ancho), altoM: parseFloat(p.alto), color: hoja.color, vidriada: /vidr/i.test(hoja.nombre || '') })
+                return <div style={{ width: 74, marginLeft: 'auto', alignSelf: 'flex-end' }} title="Elevación — vista frontal" dangerouslySetInnerHTML={{ __html: svg }} />
+              })()}
             </div>
 
             {/* Panel de incumplimientos: solo si algún eje falla — cita norma + cómo resolver */}
@@ -8549,6 +8569,14 @@ ${glaserHtml}`
               <b>Ventanas:</b> ${f.ventanas.map((v, i) => { const al = parseFloat(v.alto) || 0, an = parseFloat(v.ancho) || 0; return `V${i + 1} ${al.toFixed(2)}×${an.toFixed(2)} = ${(al * an).toFixed(2)} m²` }).join(' &nbsp;·&nbsp; ')}
               &nbsp;→ <b>Σ ${vanos.toFixed(2)} m²</b></td></tr>`
           : ''
+        // Elevaciones (vista frontal) de cada ventana declarada. El tipo de vidrio
+        // se infiere del Uw de la fachada (termopanel/triple a menor Uw).
+        const tvVidrio = f.uw ? (parseFloat(f.uw) <= 1.0 ? 'TVH' : parseFloat(f.uw) <= 3.3 ? 'DVH' : 'monolítico') : 'DVH'
+        const elevs = (f.ventanas && f.ventanas.some(v => parseFloat(v.ancho) > 0 && parseFloat(v.alto) > 0))
+          ? `<tr><td colspan="8" style="padding:0 8px 10px 22px"><div style="display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end;page-break-inside:avoid">
+              ${f.ventanas.map((v, i) => { const an = parseFloat(v.ancho) || 0, al = parseFloat(v.alto) || 0; if (!(an > 0 && al > 0)) return ''; const svg = elevacionVentanaSVG({ anchoM: an, altoM: al, nPanos: 1, tipoVidrio: tvVidrio, colorMarco: '#9ca3af', etiqueta: `V${i + 1} · ${tvVidrio}` }); return `<div style="width:96px">${svg}</div>` }).filter(Boolean).join('')}
+            </div></td></tr>`
+          : ''
         return `<tr>
           <td>${f.nombre || '—'}</td>
           <td>${ORIENT_NAME[f.orient] || f.orient}</td>
@@ -8558,7 +8586,7 @@ ${glaserHtml}`
           <td>${f.uw ? f.uw + ' W/m²K' : '—'}<br><span style="font-size:8.5pt;color:#64748b">${bracketLabelExp(f.uw)}</span></td>
           <td>${limite !== null ? limite + '%' : '—'}</td>
           <td><span class="${cumple ? 'badge-ok' : 'badge-no'}">${cumple ? 'CUMPLE' : 'NO CUMPLE'}</span></td>
-        </tr>${detalle}`
+        </tr>${detalle}${elevs}`
       }).join('')
       const orientKeys = [...new Set(fachadasValidas.map(f => f.orient))]
       const summaryRows = orientKeys.map(orient => {
@@ -8672,6 +8700,17 @@ ${glaserHtml}`
     <td><span class="${cumpleNum === total ? 'badge-ok' : 'badge-no'}">${cumpleNum === total ? 'OK' : 'REVISAR'}</span></td>
   </tr>
 </table>
+<h3>Elevaciones (vista frontal a escala)</h3>
+<div style="display:flex;flex-wrap:wrap;gap:18px;margin:8px 0 4px;page-break-inside:avoid">
+  ${puertasValidas.map((p, idx) => {
+    const r = calcularPuertaCombinada({ ancho_m: parseFloat(p.ancho), alto_m: parseFloat(p.alto), hojaId: p.hojaId, marcoId: p.marcoId, selloId: p.selloId })
+    if (!r) return ''
+    const hoja = r.componentes.hoja
+    const svg = elevacionPuertaSVG({ anchoM: parseFloat(p.ancho), altoM: parseFloat(p.alto), color: hoja.color, vidriada: /vidr/i.test(hoja.nombre || ''), etiqueta: hoja.nombre })
+    return `<figure style="margin:0;text-align:center"><div style="width:120px">${svg}</div><figcaption style="font-size:8.5pt;color:#334155;font-weight:700;margin-top:2px">${p.nombre || `Puerta ${idx + 1}`}</figcaption></figure>`
+  }).filter(Boolean).join('')}
+</div>
+<div style="font-size:8pt;color:#94a3b8;margin-bottom:6px">Esquema representativo según hoja, dimensiones y abatimiento declarados. No sustituye el plano de detalle.</div>
 ${puertasIncompletas.length ? `<div style="font-size:9pt;color:#92400e;background:#fef3c7;border:1px solid #fcd34d;border-radius:6px;padding:8px 12px;margin-top:6px">⚠ <b>${puertasIncompletas.length} puerta(s) registrada(s) sin dimensiones completas</b> — no se verificaron y no aparecen en la tabla: ${puertasIncompletas.map(p => p.nombre || (p.uso || '').replace(/_/g, ' ')).join(', ')}. Complétalas (ancho y alto) en la pestaña Puerta para que la memoria coincida con el plano.</div>` : ''}
 <div style="font-size:8.5pt;color:#64748b;margin-top:4px">
   Cálculo U combinado según <b>NCh3079 / ISO 10077-1</b> (U_hoja·A_hoja + U_marco·A_marco + Ψ_sello·L_sello) / A_total.
