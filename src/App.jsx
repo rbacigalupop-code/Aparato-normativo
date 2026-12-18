@@ -6296,6 +6296,7 @@ function TabVentana({ proy, fachadas, setFachadas, fachadasNextId, setFachadasNe
             colorMarco: marco ? colorMarcoDeNombre(marco) : '#9ca3af',
             marcoB: parseFloat(winB) || 0.06,
             etiqueta: 'Vista frontal',
+            maxAlturaPx: 150,
           })
           return <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center' }} title="Elevación — vista frontal"><div style={{ width: 160 }} dangerouslySetInnerHTML={{ __html: svg }} /></div>
         })()}
@@ -6429,6 +6430,11 @@ function TabVentana({ proy, fachadas, setFachadas, fachadasNextId, setFachadasNe
                             <span style={{ fontSize: 12.5, color: '#0f766e', fontWeight: 600, minWidth: 80 }}>= {av.toFixed(2)} m²</span>
                             <button onClick={() => removeVentana(f.id, v.id)} title="Quitar ventana"
                               style={{ background: '#fee2e2', color: '#991b1b', border: 'none', borderRadius: 5, padding: '2px 8px', cursor: 'pointer', fontSize: 12 }}>✕</button>
+                            {parseFloat(v.ancho) > 0 && parseFloat(v.alto) > 0 && (() => {
+                              const tv = f.uw ? (parseFloat(f.uw) <= 1.0 ? 'TVH' : parseFloat(f.uw) <= 3.3 ? 'DVH' : 'monolítico') : 'DVH'
+                              const svg = elevacionVentanaSVG({ anchoM: parseFloat(v.ancho), altoM: parseFloat(v.alto), nPanos: 1, tipoVidrio: tv, colorMarco: '#9ca3af', maxAlturaPx: 56 })
+                              return <div style={{ marginLeft: 6, display: 'flex', alignItems: 'center' }} title="Elevación — vista frontal" dangerouslySetInnerHTML={{ __html: svg }} />
+                            })()}
                           </div>
                         )
                       })}
@@ -6877,7 +6883,7 @@ function TabPuerta({ proy, puertas, setPuertas, puertasNextId, setPuertasNextId,
               {parseFloat(p.ancho) > 0 && parseFloat(p.alto) > 0 && p.hojaId && (() => {
                 const hoja = PUERTA_HOJAS.find(h => h.id === p.hojaId)
                 if (!hoja) return null
-                const svg = elevacionPuertaSVG({ anchoM: parseFloat(p.ancho), altoM: parseFloat(p.alto), color: hoja.color, vidriada: /vidr/i.test(hoja.nombre || '') })
+                const svg = elevacionPuertaSVG({ anchoM: parseFloat(p.ancho), altoM: parseFloat(p.alto), color: hoja.color, vidriada: /vidr/i.test(hoja.nombre || ''), maxAlturaPx: 110 })
                 return <div style={{ width: 74, marginLeft: 'auto', alignSelf: 'flex-end' }} title="Elevación — vista frontal" dangerouslySetInnerHTML={{ __html: svg }} />
               })()}
             </div>
@@ -8573,7 +8579,7 @@ ${glaserHtml}`
                 ${f.ventanas.map((v, i) => {
                   const an = parseFloat(v.ancho) || 0, al = parseFloat(v.alto) || 0
                   if (!(an > 0 && al > 0)) return ''
-                  const svg = elevacionVentanaSVG({ anchoM: an, altoM: al, nPanos: 1, tipoVidrio: tvVidrio, colorMarco: '#9ca3af' })
+                  const svg = elevacionVentanaSVG({ anchoM: an, altoM: al, nPanos: 1, tipoVidrio: tvVidrio, colorMarco: '#9ca3af', maxAlturaPx: 130 })
                   return `<figure style="margin:0;text-align:center;width:104px"><div>${svg}</div><figcaption style="font-size:8.5pt;color:#334155;margin-top:2px"><b>V${i + 1}</b> · ${al.toFixed(2)}×${an.toFixed(2)} = ${(al * an).toFixed(2)} m²</figcaption></figure>`
                 }).filter(Boolean).join('')}
               </div>
@@ -8666,7 +8672,7 @@ ${glaserHtml}`
         const vD = cumpleOGUC(r.anchoLibre_m, r.altoLibre_m, usoOGUC)
         const cumpleAll = vT?.cumple && vF?.cumple && vA?.cumple && vD?.cumple
         const cellState = (ok, txt) => `<span class="${ok ? 'badge-ok' : 'badge-no'}" style="font-size:8.5pt">${txt}</span>`
-        const elev = elevacionPuertaSVG({ anchoM: parseFloat(p.ancho), altoM: parseFloat(p.alto), color: r.componentes.hoja.color, vidriada: /vidr/i.test(r.componentes.hoja.nombre || '') })
+        const elev = elevacionPuertaSVG({ anchoM: parseFloat(p.ancho), altoM: parseFloat(p.alto), color: r.componentes.hoja.color, vidriada: /vidr/i.test(r.componentes.hoja.nombre || ''), maxAlturaPx: 120 })
         return `<tr>
           <td>${idx + 1}</td>
           <td style="text-align:center;vertical-align:middle"><div style="width:62px;margin:0 auto">${elev}</div></td>

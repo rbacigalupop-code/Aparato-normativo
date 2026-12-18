@@ -49,7 +49,7 @@ function cota({ x1, y1, x2, y2, texto, vertical }) {
  *   etiqueta       texto corto bajo el dibujo (ej. nombre de la hoja)
  * @returns {string} SVG
  */
-export function elevacionPuertaSVG({ anchoM, altoM, color = '#a16207', vidriada = false, bisagras = 'izq', etiqueta = '' } = {}) {
+export function elevacionPuertaSVG({ anchoM, altoM, color = '#a16207', vidriada = false, bisagras = 'izq', etiqueta = '', maxAlturaPx = null } = {}) {
   const L = layout(anchoM, altoM)
   const { x, y, w, h } = L
   const marco = Math.max(5, Math.min(14, w * 0.09))   // ancho visible del marco
@@ -67,7 +67,7 @@ export function elevacionPuertaSVG({ anchoM, altoM, color = '#a16207', vidriada 
   const panel = vidriada
     ? `<rect x="${hx + marco * 0.7}" y="${hy + marco * 0.7}" width="${hw - marco * 1.4}" height="${hh * 0.45}" fill="#dbeafe" stroke="#60a5fa" stroke-width="1" rx="2" />`
     : `<rect x="${hx + marco * 0.8}" y="${hy + marco * 0.8}" width="${hw - marco * 1.6}" height="${hh - marco * 1.6}" fill="none" stroke="${esc(color)}" stroke-opacity="0.5" stroke-width="1" rx="2" />`
-  return `<svg viewBox="0 0 ${L.W} ${L.H + (etiqueta ? 16 : 0)}" xmlns="http://www.w3.org/2000/svg" role="img" width="100%" style="max-width:${L.W}px;height:auto">
+  return `<svg viewBox="0 0 ${L.W} ${L.H + (etiqueta ? 16 : 0)}" xmlns="http://www.w3.org/2000/svg" role="img" width="100%" style="max-width:${L.W}px;height:auto${maxAlturaPx ? `;max-height:${maxAlturaPx}px` : ''};display:block">
   ${arco}
   <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f1f5f9" stroke="#475569" stroke-width="1.5" />
   <rect x="${hx}" y="${hy}" width="${hw}" height="${hh}" fill="${esc(color)}" fill-opacity="0.28" stroke="${esc(color)}" stroke-width="1.5" />
@@ -107,7 +107,7 @@ export function tipoVidrioDeNombre(nombre = '') {
  *   etiqueta       texto corto bajo el dibujo
  * @returns {string} SVG
  */
-export function elevacionVentanaSVG({ anchoM, altoM, nPanos = 1, tipoVidrio = 'DVH', colorMarco = '#9ca3af', marcoB = 0.06, etiqueta = '' } = {}) {
+export function elevacionVentanaSVG({ anchoM, altoM, nPanos = 1, tipoVidrio = 'DVH', colorMarco = '#9ca3af', marcoB = 0.06, etiqueta = '', maxAlturaPx = null } = {}) {
   const L = layout(anchoM, altoM)
   const { x, y, w, h } = L
   const n = Math.max(1, Math.round(Number(nPanos) || 1))
@@ -130,7 +130,7 @@ export function elevacionVentanaSVG({ anchoM, altoM, nPanos = 1, tipoVidrio = 'D
     vidrio += `<line x1="${px + pw * 0.15}" y1="${py + ph * 0.75}" x2="${px + pw * 0.6}" y2="${py + ph * 0.2}" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.7" />`
     paños.push(vidrio)
   }
-  return `<svg viewBox="0 0 ${L.W} ${L.H + (etiqueta ? 16 : 0)}" xmlns="http://www.w3.org/2000/svg" role="img" width="100%" style="max-width:${L.W}px;height:auto">
+  return `<svg viewBox="0 0 ${L.W} ${L.H + (etiqueta ? 16 : 0)}" xmlns="http://www.w3.org/2000/svg" role="img" width="100%" style="max-width:${L.W}px;height:auto${maxAlturaPx ? `;max-height:${maxAlturaPx}px` : ''};display:block">
   <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${esc(colorMarco)}" stroke="#475569" stroke-width="1.5" />
   ${paños.join('\n  ')}
   ${cota({ x1: x, y1: y + h + 20, x2: x + w, y2: y + h + 20, texto: `${(L.aw).toFixed(2)} m` })}
